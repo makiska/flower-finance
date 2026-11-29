@@ -2,6 +2,7 @@ delete process.env.DATABASE_URL;
 delete process.env.FLOWER_DATA_DIR;
 process.env.LEGACY_OWNER_TELEGRAM_ID = '296676631';
 process.env.ADMIN_TELEGRAM_ID = '296676631';
+process.env.SHOP_USER_TELEGRAM_ID = '566523551';
 
 const assert = require('node:assert/strict');
 const { sql, sqlOne, initDb } = require('../server/db');
@@ -18,6 +19,7 @@ const {
 } = require('../server/catalog');
 const { loadAnalytics } = require('../server/routes/analytics');
 const { createOperationsRouter } = require('../server/routes/operations');
+const { createCategoryHandler } = require('../server/routes/categories');
 
 function check(name, value, subgroup) {
   assert.equal(detectSubgroup(name, value), subgroup, `${name} -> ${subgroup}`);
@@ -214,6 +216,7 @@ async function main() {
     next();
   });
   app.use('/api/operations', createOperationsRouter());
+  app.post('/api/categories', createCategoryHandler);
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
   });
@@ -245,6 +248,18 @@ async function main() {
   });
   const spoofBody = await spoof.json();
   assert.equal(spoofBody.items.some((row) => Number(row.id) === Number(sale.id)), false);
+  const deniedGroup = await fetch(`${base}/api/categories`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-user': '222' },
+    body: JSON.stringify({ name: 'Новая подгруппа' }),
+  });
+  assert.equal(deniedGroup.status, 403);
+  const allowedGroup = await fetch(`${base}/api/categories`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-user': '296676631' },
+    body: JSON.stringify({ name: 'Новая подгруппа' }),
+  });
+  assert.equal(allowedGroup.status, 201);
   server.close();
 
   const finalOps = await sqlOne('SELECT COUNT(*)::int AS c FROM operations');

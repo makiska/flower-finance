@@ -100,12 +100,13 @@ async function boot() {
   initTelegram();
   try {
     const me = await api.getMe();
+    ctx.isAdmin = Boolean(me?.isAdmin);
     if (me?.isAdmin) {
       const users = await api.getUsers();
       renderLedgerSwitch(Array.isArray(users) ? users : [], me.userId);
     }
   } catch {
-    /* screens show their own error */
+    ctx.isAdmin = false;
   }
   setTab('home');
 }

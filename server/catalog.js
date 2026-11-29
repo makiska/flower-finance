@@ -53,11 +53,11 @@ function legacyOwnerId() {
 }
 
 function shopUserId() {
-  return process.env.SHOP_USER_TELEGRAM_ID?.trim() || '566523551';
+  return process.env.SHOP_USER_TELEGRAM_ID?.trim() || '296676631';
 }
 
 function adminTelegramId() {
-  return process.env.ADMIN_TELEGRAM_ID?.trim() || '296676631';
+  return process.env.ADMIN_TELEGRAM_ID?.trim() || '566523551';
 }
 
 function cleanName(value) {
