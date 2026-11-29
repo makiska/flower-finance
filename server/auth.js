@@ -13,8 +13,8 @@ function timingSafeEqualHex(a, b) {
   }
 }
 
-// Максим + мама — единственные, кому нужен доступ из Telegram.
-// Всегда в allowlist (секреты больше не обязательны для этой пары).
+// Старый семейный список. Вход больше не ограничен им:
+// любой пользователь Telegram получает свою тетрадь.
 const DEFAULT_TELEGRAM_ALLOWLIST = ['296676631', '566523551'];
 
 /**
@@ -125,17 +125,13 @@ function requireAppAuth() {
       if (botToken && initData) {
         const tg = validateTelegramInitData(initData, botToken);
         if (tg.ok) {
-          const allowed = isTelegramUserAllowed(tg.user);
-          if (!allowed.ok) {
-            // Authenticated Telegram user, but not on the allowlist (Максим / мама).
-            return res.status(403).json({
-              error: 'Нет доступа к учёту',
-              reason: allowed.reason,
-            });
+          const userId = tg.user?.id != null ? String(tg.user.id) : '';
+          if (!userId) {
+            return res.status(401).json({ error: 'Требуется авторизация', reason: 'no_user' });
           }
           req.auth = {
             type: 'telegram',
-            userId: String(tg.user.id),
+            userId,
             user: tg.user,
           };
           return next();

@@ -21,13 +21,13 @@ const PRODUCT_SELECT = `
     p.preset_id,
     p.shared,
     c.name AS category_name,
-    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id) AS operation_count
+    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND o.user_id = $1) AS operation_count
   FROM products p
   JOIN categories c ON c.id = p.category_id
 `;
 
-async function selectProduct(id) {
-  return sqlOne(`${PRODUCT_SELECT} WHERE p.id = $1`, [id]);
+async function selectProduct(id, userId = '') {
+  return sqlOne(`${PRODUCT_SELECT} WHERE p.id = $2`, [String(userId || ''), id]);
 }
 
 async function resolveCategoryId({ category_id, category_name, fallbackId }) {
@@ -102,14 +102,14 @@ async function updateProductHandler(req, res, next) {
       return res.status(400).json({ error: 'Некорректный id' });
     }
 
-    const current = await selectProduct(id);
+    const current = await selectProduct(id, req.auth?.userId);
     if (!current) {
       return res.status(404).json({ error: 'Позиция не найдена' });
     }
     if (current.is_preset) {
       return res.status(403).json({ error: 'Общую позицию нельзя изменить' });
     }
-    if (!current.shared && String(current.user_id || '') !== String(req.auth?.userId || '')) {
+    if (String(current.user_id || '') !== String(req.auth?.userId || '')) {
       return res.status(404).json({ error: 'Позиция не найдена' });
     }
 
@@ -151,7 +151,7 @@ async function updateProductHandler(req, res, next) {
       await retireReplacedCandidate(current.name);
     }
 
-    res.json(await selectProduct(id));
+    res.json(await selectProduct(id, req.auth?.userId));
   } catch (err) {
     next(err);
   }

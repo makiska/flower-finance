@@ -17,6 +17,7 @@ const {
   isAdminUser,
 } = require('../server/catalog');
 const { loadAnalytics } = require('../server/routes/analytics');
+const { createOperationsRouter } = require('../server/routes/operations');
 
 function check(name, value, subgroup) {
   assert.equal(detectSubgroup(name, value), subgroup, `${name} -> ${subgroup}`);
@@ -72,7 +73,7 @@ async function main() {
     [legacy.id]
   );
   assert.equal(Number(kept.id), Number(legacy.id));
-  assert.equal(kept.user_id, '296676631');
+  assert.equal(kept.user_id, '566523551');
   assert.equal(Boolean(kept.is_preset), false);
   assert.equal(Boolean(kept.shared), true);
   assert.equal(kept.subgroup, 'Монстеры');
@@ -83,12 +84,13 @@ async function main() {
 
   const supplyRow = await sqlOne(`SELECT subgroup, user_id, is_preset FROM products WHERE id = $1`, [supply.id]);
   assert.equal(supplyRow.subgroup, null);
-  assert.equal(supplyRow.user_id, '296676631');
+  assert.equal(supplyRow.user_id, '566523551');
   assert.equal(Boolean(supplyRow.is_preset), false);
 
-  const still = await sqlOne(`SELECT product_id, amount FROM operations WHERE id = $1`, [sale.id]);
+  const still = await sqlOne(`SELECT product_id, amount, user_id FROM operations WHERE id = $1`, [sale.id]);
   assert.equal(Number(still.product_id), Number(legacy.id));
   assert.equal(Number(still.amount), 1500);
+  assert.equal(still.user_id, '566523551');
 
   const second = await initDb();
   assert.equal(second.presetsInserted, 0);
@@ -132,9 +134,9 @@ async function main() {
   assert.ok(byWords.some((item) => item.name.includes('Шривериана') && item.is_preset));
   assert.equal(byWords.some((item) => item.name.includes('Барок')), false);
   const legacyVisible = await listItems({ userId: '222', search: 'Albo Variegata' });
-  assert.equal(legacyVisible.length, 1);
-  assert.equal(legacyVisible[0].id, Number(legacy.id));
-  assert.equal(legacyVisible[0].is_preset, false);
+  assert.equal(legacyVisible.some((item) => Number(item.id) === Number(legacy.id)), false);
+  const ownerItems = await listItems({ userId: '566523551', search: 'Albo Variegata' });
+  assert.equal(ownerItems.some((item) => Number(item.id) === Number(legacy.id)), true);
 
   await sql(
     `INSERT INTO operations (type, product_id, quantity, amount, comment)
@@ -174,8 +176,10 @@ async function main() {
   assert.equal(substituted.moved_operations, 1);
   assert.equal(await sqlOne(`SELECT id FROM products WHERE name = 'Бег.снежный шторм'`), null);
 
-  const report = await loadAnalytics('month');
+  const report = await loadAnalytics('month', '566523551');
   assert.equal(report.summary.revenue, 1500);
+  const stranger = await loadAnalytics('month', '222');
+  assert.equal(stranger.summary.revenue, 0);
   assert.ok(report.dynamics.length >= 1);
   assert.ok(report.by_subgroup.some((row) => row.subgroup === 'Монстеры' && row.quantity === 2));
 
@@ -199,6 +203,33 @@ async function main() {
   const reviewNames = (await listPendingCandidates()).map((row) => row.display_name);
   assert.equal(reviewNames.includes('Фикус шревериана'), false);
   assert.equal(reviewNames.includes('Фикус шривериана'), true);
+
+  const express = require('express');
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.auth = { type: 'telegram', userId: req.get('x-user') };
+    next();
+  });
+  app.use('/api/operations', createOperationsRouter());
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const momList = await fetch(`${base}/api/operations`, { headers: { 'x-user': '566523551' } });
+  const momBody = await momList.json();
+  assert.ok(momBody.items.some((row) => Number(row.id) === Number(sale.id)));
+  const otherList = await fetch(`${base}/api/operations`, { headers: { 'x-user': '222' } });
+  const otherBody = await otherList.json();
+  assert.equal(otherBody.items.some((row) => Number(row.id) === Number(sale.id)), false);
+  const stolen = await fetch(`${base}/api/operations/${sale.id}`, {
+    method: 'DELETE',
+    headers: { 'x-user': '222' },
+  });
+  assert.equal(stolen.status, 404);
+  const keptSale = await sqlOne('SELECT id FROM operations WHERE id = $1', [sale.id]);
+  assert.ok(keptSale);
+  server.close();
 
   const finalOps = await sqlOne('SELECT COUNT(*)::int AS c FROM operations');
   assert.equal(Number(finalOps.c), 4);

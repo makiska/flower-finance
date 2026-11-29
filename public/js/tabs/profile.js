@@ -30,8 +30,7 @@ export async function renderProfile(root) {
 
       <div class="card-soft space-y-1">
         <h2 class="text-lg font-semibold">Аккаунт</h2>
-        <p class="text-sm text-soil-700/80">Выйти из аккаунта</p>
-        <p class="text-sm text-soil-700/60">Пока это только подпись: выход ещё не подключён.</p>
+        <p class="text-sm text-soil-700/80">Это ваш учёт. Операции и свои позиции видны только вам. Справочник растений общий.</p>
       </div>
 
       ${
@@ -41,10 +40,7 @@ export async function renderProfile(root) {
               <p class="catalog-note">Новые названия, которые создают в учёте. Можно поправить имя и сразу опубликовать: продажи перейдут на эту позицию. Если это уже есть в каталоге, выберите похожую и подмените.</p>
               <div id="candidates-list"><p class="text-sm text-soil-700/60">Загрузка…</p></div>
             </div>`
-          : `<div class="card-soft">
-              <h2 class="mb-2 text-lg font-semibold">Позиции на рассмотрение в общий каталог</h2>
-              <p class="text-sm text-soil-700/80">Модерация общего каталога выключена: на сервере не задан ADMIN_TELEGRAM_ID или он не совпадает с вашим Telegram ID.</p>
-            </div>`
+          : ''
       }
     </section>
   `;

@@ -2,16 +2,16 @@ const express = require('express');
 const { sql } = require('../db');
 const { monthBounds } = require('./operations');
 
-async function loadAnalytics(periodValue) {
+async function loadAnalytics(periodValue, userId) {
   const period = String(periodValue || 'month');
   try {
-      const params = [];
+      const params = [String(userId || '')];
       let dateFilter = '';
 
       if (period === 'month') {
         const { start, end } = monthBounds();
         params.push(start, end);
-        dateFilter = 'AND o.date >= $1 AND o.date < $2';
+        dateFilter = 'AND o.date >= $2 AND o.date < $3';
       }
 
       const summaryRows = await sql(
@@ -23,7 +23,7 @@ async function loadAnalytics(periodValue) {
            COALESCE(SUM(CASE WHEN type = 'sale' THEN quantity ELSE 0 END), 0) AS sold_qty,
            COALESCE(COUNT(CASE WHEN type = 'sale' THEN 1 END), 0) AS sale_count
          FROM operations o
-         WHERE 1=1 ${dateFilter}`,
+         WHERE o.user_id = $1 ${dateFilter}`,
         params
       );
       const summary = summaryRows[0] || {};
@@ -42,7 +42,7 @@ async function loadAnalytics(periodValue) {
              COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
              COALESCE(SUM(CASE WHEN type IN ('purchase', 'expense') THEN amount ELSE 0 END), 0) AS costs
            FROM operations o
-           WHERE 1=1 ${dateFilter}
+           WHERE o.user_id = $1 ${dateFilter}
            GROUP BY (o.date AT TIME ZONE 'UTC')::date
            ORDER BY bucket`,
           params
@@ -60,8 +60,10 @@ async function loadAnalytics(periodValue) {
              COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
              COALESCE(SUM(CASE WHEN type IN ('purchase', 'expense') THEN amount ELSE 0 END), 0) AS costs
            FROM operations o
+           WHERE o.user_id = $1
            GROUP BY to_char(o.date AT TIME ZONE 'UTC', 'YYYY-MM')
-           ORDER BY bucket`
+           ORDER BY bucket`,
+          [params[0]]
         );
         dynamics = rows.map((row) => ({
           label: row.bucket,
@@ -78,7 +80,7 @@ async function loadAnalytics(periodValue) {
            COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
            COALESCE(SUM(CASE WHEN type = 'sale' THEN quantity ELSE 0 END), 0) AS quantity
          FROM operations o
-         WHERE o.type = 'sale' ${dateFilter}
+         WHERE o.user_id = $1 AND o.type = 'sale' ${dateFilter}
          GROUP BY weekday
          ORDER BY weekday`,
         params
@@ -101,7 +103,7 @@ async function loadAnalytics(periodValue) {
            COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
            COALESCE(SUM(CASE WHEN type = 'sale' THEN quantity ELSE 0 END), 0) AS quantity
          FROM operations o
-         WHERE o.type = 'sale' ${dateFilter}
+         WHERE o.user_id = $1 AND o.type = 'sale' ${dateFilter}
          GROUP BY month
          ORDER BY month`,
         params
@@ -120,7 +122,7 @@ async function loadAnalytics(periodValue) {
          FROM operations o
          LEFT JOIN products p ON p.id = o.product_id
          LEFT JOIN categories c ON c.id = p.category_id
-         WHERE o.type = 'sale' ${dateFilter}
+         WHERE o.user_id = $1 AND o.type = 'sale' ${dateFilter}
          GROUP BY COALESCE(c.id, 0), COALESCE(c.name, 'Без группы')
          ORDER BY revenue DESC`,
         params
@@ -140,7 +142,8 @@ async function loadAnalytics(periodValue) {
          FROM operations o
          JOIN products p ON p.id = o.product_id
          JOIN categories c ON c.id = p.category_id
-         WHERE o.type = 'sale'
+         WHERE o.user_id = $1
+           AND o.type = 'sale'
            AND p.subgroup IS NOT NULL
            AND p.subgroup <> ''
            ${dateFilter}
@@ -170,7 +173,7 @@ async function loadAnalytics(periodValue) {
          FROM operations o
          JOIN products p ON p.id = o.product_id
          JOIN categories c ON c.id = p.category_id
-         WHERE o.type = 'sale' ${dateFilter}
+         WHERE o.user_id = $1 AND o.type = 'sale' ${dateFilter}
          GROUP BY p.id, p.name, c.name
          ORDER BY revenue DESC
          LIMIT 10`,
@@ -193,11 +196,13 @@ async function loadAnalytics(periodValue) {
            COALESCE(SUM(CASE WHEN o.type = 'purchase' THEN o.amount ELSE 0 END), 0) AS purchase_amount
          FROM products p
          JOIN categories c ON c.id = p.category_id
-         LEFT JOIN operations o ON o.product_id = p.id
+         LEFT JOIN operations o ON o.product_id = p.id AND o.user_id = $1
+         WHERE p.is_preset = true OR p.user_id = $1
          GROUP BY p.id, p.name, c.name
          HAVING COALESCE(SUM(CASE WHEN o.type = 'purchase' THEN o.quantity ELSE 0 END), 0) > 0
          ORDER BY sold_qty ASC, purchase_amount DESC
-         LIMIT 10`
+         LIMIT 10`,
+        [params[0]]
       )).map((r) => ({
         product_id: Number(r.product_id),
         product_name: r.product_name,
@@ -238,7 +243,7 @@ function createAnalyticsRouter() {
   const router = express.Router();
   router.get('/', async (req, res, next) => {
     try {
-      res.json(await loadAnalytics(req.query.period));
+      res.json(await loadAnalytics(req.query.period, req.auth?.userId));
     } catch (err) {
       next(err);
     }

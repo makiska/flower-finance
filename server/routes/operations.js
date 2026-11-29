@@ -78,6 +78,20 @@ function validateOperationBody(body, { partial = false } = {}) {
   return { errors, result };
 }
 
+function actorId(req) {
+  return String(req.auth?.userId || '');
+}
+
+async function usableProduct(productId, userId) {
+  const product = await sqlOne(
+    'SELECT id, is_preset, user_id FROM products WHERE id = $1',
+    [productId]
+  );
+  if (!product) return null;
+  if (product.is_preset || String(product.user_id || '') === String(userId)) return product;
+  return null;
+}
+
 function createOperationsRouter() {
   const router = express.Router();
 
@@ -100,8 +114,11 @@ function createOperationsRouter() {
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 500);
       const offset = Math.max(Number(req.query.offset) || 0, 0);
 
-      const where = [];
-      const params = [];
+      const userId = actorId(req);
+      if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+
+      const where = ['o.user_id = $1'];
+      const params = [userId];
 
       if (type === 'expense') {
         // «Расходники» в истории — и отдельные операции без товара,
@@ -168,16 +185,19 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Для продажи/закупки нужен product_id' });
       }
 
+      const userId = actorId(req);
+      if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+
       if (result.product_id) {
-        const product = await sqlOne('SELECT id FROM products WHERE id = $1', [result.product_id]);
+        const product = await usableProduct(result.product_id, userId);
         if (!product) {
-          return res.status(400).json({ error: 'Товар не найден' });
+          return res.status(404).json({ error: 'Товар не найден' });
         }
       }
 
       const inserted = await sqlOne(
-        `INSERT INTO operations (type, product_id, quantity, amount, comment, date)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO operations (type, product_id, quantity, amount, comment, date, user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING id`,
         [
           result.type,
@@ -186,6 +206,7 @@ function createOperationsRouter() {
           result.amount,
           result.comment,
           result.date,
+          userId,
         ]
       );
 
@@ -206,7 +227,13 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
-      const existing = await sqlOne('SELECT * FROM operations WHERE id = $1', [id]);
+      const userId = actorId(req);
+      if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+
+      const existing = await sqlOne(
+        'SELECT * FROM operations WHERE id = $1 AND user_id = $2',
+        [id, userId]
+      );
       if (!existing) {
         return res.status(404).json({ error: 'Операция не найдена' });
       }
@@ -235,17 +262,17 @@ function createOperationsRouter() {
       }
 
       if (nextOp.product_id) {
-        const product = await sqlOne('SELECT id FROM products WHERE id = $1', [nextOp.product_id]);
+        const product = await usableProduct(nextOp.product_id, userId);
         if (!product) {
-          return res.status(400).json({ error: 'Товар не найден' });
+          return res.status(404).json({ error: 'Товар не найден' });
         }
       }
 
       await sql(
         `UPDATE operations
          SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
-         WHERE id = $7`,
-        [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id]
+         WHERE id = $7 AND user_id = $8`,
+        [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id, userId]
       );
 
       const row = await sqlOne(`${selectSql} WHERE o.id = $1`, [id]);
@@ -262,9 +289,12 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
+      const userId = actorId(req);
+      if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+
       const deleted = await sqlOne(
-        'DELETE FROM operations WHERE id = $1 RETURNING id',
-        [id]
+        'DELETE FROM operations WHERE id = $1 AND user_id = $2 RETURNING id',
+        [id, userId]
       );
       if (!deleted) {
         return res.status(404).json({ error: 'Операция не найдена' });
