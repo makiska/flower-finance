@@ -16,6 +16,30 @@ body {
   padding-bottom: var(--safe-bottom);
 }
 
+.ledger-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.ledger-switch span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #5a4634;
+}
+
+.ledger-switch select {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 0.8rem;
+  border: 1px solid #d9cbb8;
+  background: #fff;
+  color: #2c2118;
+  font-weight: 600;
+  padding: 0 0.6rem;
+}
+
 .tab-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

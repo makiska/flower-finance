@@ -8,6 +8,7 @@ const {
   queueCatalogCandidate,
   retireReplacedCandidate,
 } = require('../catalog');
+const { resolveLedgerView, assertWritable } = require('../ledger');
 
 const PRODUCT_SELECT = `
   SELECT
@@ -21,13 +22,13 @@ const PRODUCT_SELECT = `
     p.preset_id,
     p.shared,
     c.name AS category_name,
-    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id) AS operation_count
+    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND ($1 = '' OR o.user_id = $1)) AS operation_count
   FROM products p
   JOIN categories c ON c.id = p.category_id
 `;
 
-async function selectProduct(id) {
-  return sqlOne(`${PRODUCT_SELECT} WHERE p.id = $1`, [id]);
+async function selectProduct(id, userId = '') {
+  return sqlOne(`${PRODUCT_SELECT} WHERE p.id = $2`, [String(userId || ''), id]);
 }
 
 async function resolveCategoryId({ category_id, category_name, fallbackId }) {
@@ -64,6 +65,7 @@ async function findSameProduct(name, categoryId, exceptId = 0, userId = '') {
 
 async function createProductHandler(req, res, next) {
   try {
+    if (!assertWritable(req, res)) return;
     const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
     if (!name) {
       return res.status(400).json({ error: 'Укажите название' });
@@ -97,19 +99,20 @@ async function createProductHandler(req, res, next) {
 
 async function updateProductHandler(req, res, next) {
   try {
+    if (!assertWritable(req, res)) return;
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Некорректный id' });
     }
 
-    const current = await selectProduct(id);
+    const current = await selectProduct(id, req.auth?.userId);
     if (!current) {
       return res.status(404).json({ error: 'Позиция не найдена' });
     }
     if (current.is_preset) {
       return res.status(403).json({ error: 'Общую позицию нельзя изменить' });
     }
-    if (!current.shared && String(current.user_id || '') !== String(req.auth?.userId || '')) {
+    if (String(current.user_id || '') !== String(req.auth?.userId || '')) {
       return res.status(404).json({ error: 'Позиция не найдена' });
     }
 
@@ -151,7 +154,7 @@ async function updateProductHandler(req, res, next) {
       await retireReplacedCandidate(current.name);
     }
 
-    res.json(await selectProduct(id));
+    res.json(await selectProduct(id, req.auth?.userId));
   } catch (err) {
     next(err);
   }
@@ -164,7 +167,12 @@ function createProductsRouter() {
     try {
       const search = String(req.query.search || '').trim();
       const categoryId = Number(req.query.category_id);
-      let rows = await listItems({ userId: req.auth?.userId, search });
+      const view = resolveLedgerView(req);
+      let rows = await listItems({
+        userId: view.all ? '' : view.userId,
+        presetsOnly: view.all,
+        search,
+      });
       if (Number.isInteger(categoryId) && categoryId > 0) {
         rows = rows.filter((row) => Number(row.category_id) === categoryId);
       }

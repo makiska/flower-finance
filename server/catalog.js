@@ -52,6 +52,14 @@ function legacyOwnerId() {
   );
 }
 
+function shopUserId() {
+  return process.env.SHOP_USER_TELEGRAM_ID?.trim() || '566523551';
+}
+
+function adminTelegramId() {
+  return process.env.ADMIN_TELEGRAM_ID?.trim() || '296676631';
+}
+
 function cleanName(value) {
   return String(value || '').trim().replace(/\s+/g, ' ');
 }
@@ -84,6 +92,22 @@ function parseUsers(value) {
   } catch {
     return [];
   }
+}
+
+async function claimLegacyLedger(previousOwnerId) {
+  const unowned = await sqlOne(
+    `SELECT COUNT(*)::int AS c FROM operations WHERE user_id IS NULL`
+  );
+  if (!Number(unowned?.c)) return 0;
+  const shopId = shopUserId();
+  await sql(`UPDATE operations SET user_id = $1 WHERE user_id IS NULL`, [shopId]);
+  await sql(
+    `UPDATE products
+     SET user_id = $1
+     WHERE is_preset = false AND (user_id IS NULL OR user_id = $2)`,
+    [shopId, String(previousOwnerId)]
+  );
+  return Number(unowned.c);
 }
 
 async function countOperations() {
@@ -175,6 +199,8 @@ async function ensureCatalogSchema() {
   await sql('ALTER TABLE products ADD COLUMN IF NOT EXISTS is_preset BOOLEAN NOT NULL DEFAULT false');
   await sql('ALTER TABLE products ADD COLUMN IF NOT EXISTS preset_id INTEGER');
   await sql('ALTER TABLE products ADD COLUMN IF NOT EXISTS shared BOOLEAN NOT NULL DEFAULT false');
+  await sql('ALTER TABLE operations ADD COLUMN IF NOT EXISTS user_id TEXT');
+  await sql('CREATE INDEX IF NOT EXISTS idx_operations_user ON operations (user_id)');
   await sql(`CREATE TABLE IF NOT EXISTS catalog_candidates (
     id SERIAL PRIMARY KEY,
     normalized_name TEXT UNIQUE NOT NULL,
@@ -205,6 +231,9 @@ async function migrateExistingCatalog() {
      WHERE is_preset = false AND user_id IS NULL`,
     [ownerId]
   );
+  const claimedLedger = await claimLegacyLedger(ownerId);
+  const { ensureAppUsers } = require('./ledger');
+  await ensureAppUsers();
   await fillSubgroups();
   const seed = await seedPresetPlants();
   await absorbPromotedCopies();
@@ -234,6 +263,7 @@ async function migrateExistingCatalog() {
     orphans,
     legacyOwnerId: ownerId,
   };
+  console.log('[catalog] legacy ledger assigned:', claimedLedger);
   console.log('[catalog] operations before:', report.operationsBefore);
   console.log('[catalog] operations after:', report.operationsAfter);
   console.log('[catalog] personal positions before:', report.personalBefore);
@@ -416,7 +446,7 @@ const ITEM_SELECT = `
     p.preset_id,
     p.shared,
     c.name AS category_name,
-    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id) AS operation_count
+    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND ($1 = '' OR o.user_id = $1)) AS operation_count
   FROM products p
   JOIN categories c ON c.id = p.category_id
 `;
@@ -468,9 +498,9 @@ function searchScore(name, tokens) {
   return score;
 }
 
-async function listItems({ userId, search = '' }) {
+async function listItems({ userId, search = '', presetsOnly = false }) {
   const params = [String(userId || '')];
-  const where = ['(p.is_preset = true OR p.user_id = $1 OR p.shared = true)'];
+  const where = [presetsOnly ? 'p.is_preset = true' : '(p.is_preset = true OR p.user_id = $1)'];
   const tokens = searchTokens(search);
   for (const token of tokens) {
     params.push(`%${escapeLike(token)}%`);
@@ -494,8 +524,8 @@ async function listItems({ userId, search = '' }) {
   return items;
 }
 
-async function selectItem(id) {
-  const row = await sqlOne(`${ITEM_SELECT} WHERE p.id = $1`, [id]);
+async function selectItem(id, userId = '') {
+  const row = await sqlOne(`${ITEM_SELECT} WHERE p.id = $2`, [String(userId || ''), id]);
   return row ? presentItem(row) : null;
 }
 
@@ -561,7 +591,7 @@ async function createPersonalItem({ userId, name, group, categoryId }) {
     [clean, category.id, String(userId)]
   );
   if (duplicate) {
-    return { error: 'Такая позиция уже есть в этой группе', status: 409, item: await selectItem(duplicate.id) };
+    return { error: 'Такая позиция уже есть в этой группе', status: 409, item: await selectItem(duplicate.id, userId) };
   }
 
   const subgroup = detectSubgroup(clean, resolvedGroup);
@@ -581,13 +611,11 @@ async function createPersonalItem({ userId, name, group, categoryId }) {
     });
     return row;
   });
-  return { item: await selectItem(inserted.id), status: 201 };
+  return { item: await selectItem(inserted.id, userId), status: 201 };
 }
 
 function isAdminUser(req) {
-  const adminId = process.env.ADMIN_TELEGRAM_ID?.trim();
-  if (!adminId) return false;
-  return req.auth?.type === 'telegram' && String(req.auth.userId) === adminId;
+  return req.auth?.type === 'telegram' && String(req.auth.userId) === adminTelegramId();
 }
 
 async function absorbNamesIntoPreset(presetId, names, query = sql, queryOne = sqlOne) {
@@ -757,6 +785,8 @@ module.exports = {
   normalizeName,
   nameKey,
   legacyOwnerId,
+  shopUserId,
+  adminTelegramId,
   migrateExistingCatalog,
   seedPresetPlants,
   listItems,

@@ -11,7 +11,7 @@ import {
 import { openEditModal } from './ops.js';
 import { haptic } from '../telegram.js';
 
-export async function renderHistory(root) {
+export async function renderHistory(root, ctx) {
   const state = {
     period: 'month',
     type: '',
@@ -45,7 +45,7 @@ export async function renderHistory(root) {
             <div id="history-list">
               ${
                 data.items.length
-                  ? data.items.map(renderRow).join('')
+                  ? data.items.map((op) => renderRow(op, ctx?.ledger)).join('')
                   : '<p class="py-4 text-sm text-soil-700/60">Нет операций по фильтру</p>'
               }
             </div>
@@ -101,14 +101,16 @@ export async function renderHistory(root) {
   await load();
 }
 
-function renderRow(op) {
+function renderRow(op, ledger) {
   const sign = op.type === 'sale' ? '+' : '−';
+  const readOnly = Boolean(ledger?.readOnly);
   return `
     <div class="list-item">
       <div class="min-w-0 flex-1">
         <div class="item-title">${escapeHtml(operationTitle(op))}</div>
         <div class="op-meta">
           <span class="op-meta-bit op-${op.type}">${typeLabel(op.type)}</span>
+          ${ledger?.showOwner && op.owner_name ? `<span class="op-meta-bit">${escapeHtml(op.owner_name)}</span>` : ''}
           ${sourceLabel(op) ? `<span class="op-meta-bit">${sourceLabel(op)}</span>` : ''}
           ${op.category_name ? `<span class="op-meta-bit">${escapeHtml(op.category_name)}</span>` : ''}
           <span class="op-meta-bit">${escapeHtml(formatDate(op.date))}</span>
@@ -118,10 +120,14 @@ function renderRow(op) {
       </div>
       <div class="op-actions">
         <div class="font-semibold whitespace-nowrap op-${op.type}">${sign}${escapeHtml(formatMoney(op.amount))}</div>
-        <div class="flex gap-1">
+        ${
+          readOnly
+            ? ''
+            : `<div class="flex gap-1">
           <button type="button" data-edit="${op.id}" class="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs">Изм.</button>
           <button type="button" data-delete="${op.id}" class="btn-danger text-xs">×</button>
-        </div>
+        </div>`
+        }
       </div>
     </div>
   `;

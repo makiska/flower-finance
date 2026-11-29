@@ -1,8 +1,17 @@
+let ledgerView = 'self';
+
+export function setLedgerView(view) {
+  ledgerView = view || 'self';
+}
+
 function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };
   const initData = window.Telegram?.WebApp?.initData;
   if (initData) {
     headers['X-Telegram-Init-Data'] = initData;
+  }
+  if (ledgerView && ledgerView !== 'self') {
+    headers['X-Ledger-View'] = ledgerView;
   }
   return headers;
 }
@@ -47,6 +56,7 @@ function asArray(data) {
 export const api = {
   getCategories: async () => asArray(await request('/api/categories')),
   getMe: () => request('/api/me'),
+  getUsers: () => request('/api/users'),
   getItems: async (search = '') => {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
