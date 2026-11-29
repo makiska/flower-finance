@@ -1,5 +1,6 @@
 const express = require('express');
 const { sql, sqlOne } = require('../db');
+const { resolveLedgerView, assertWritable } = require('../ledger');
 
 const ALLOWED_TYPES = new Set(['sale', 'purchase', 'expense']);
 
@@ -97,14 +98,20 @@ function createOperationsRouter() {
 
   const selectSql = `
     SELECT
-      o.id, o.type, o.product_id, o.quantity, o.amount, o.comment, o.date,
+      o.id, o.type, o.product_id, o.quantity, o.amount, o.comment, o.date, o.user_id,
       p.name AS product_name,
       p.is_preset AS product_is_preset,
       c.name AS category_name,
-      c.id AS category_id
+      c.id AS category_id,
+      CASE
+        WHEN btrim(concat_ws(' ', u.first_name, u.last_name)) <> '' THEN btrim(concat_ws(' ', u.first_name, u.last_name))
+        WHEN COALESCE(u.username, '') <> '' THEN '@' || u.username
+        ELSE 'Без имени'
+      END AS owner_name
     FROM operations o
     LEFT JOIN products p ON p.id = o.product_id
     LEFT JOIN categories c ON c.id = p.category_id
+    LEFT JOIN app_users u ON u.telegram_id = o.user_id
   `;
 
   router.get('/', async (req, res, next) => {
@@ -114,11 +121,15 @@ function createOperationsRouter() {
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 500);
       const offset = Math.max(Number(req.query.offset) || 0, 0);
 
-      const userId = actorId(req);
-      if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+      const view = resolveLedgerView(req);
+      if (!view.all && !view.userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
-      const where = ['o.user_id = $1'];
-      const params = [userId];
+      const where = [];
+      const params = [];
+      if (!view.all) {
+        params.push(view.userId);
+        where.push(`o.user_id = $${params.length}`);
+      }
 
       if (type === 'expense') {
         // «Расходники» в истории — и отдельные операции без товара,
@@ -185,6 +196,7 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Для продажи/закупки нужен product_id' });
       }
 
+      if (!assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
@@ -227,6 +239,7 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
+      if (!assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
@@ -289,6 +302,7 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
+      if (!assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 

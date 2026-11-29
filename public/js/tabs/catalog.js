@@ -3,7 +3,7 @@ import { escapeHtml, openModal, closeModal, showToast } from '../utils.js';
 import { haptic } from '../telegram.js';
 import { FIXED_GROUPS, itemBadge } from '../groups.js';
 
-export async function renderCatalog(root) {
+export async function renderCatalog(root, ctx) {
   const state = {
     search: '',
     categoryId: '',
@@ -91,15 +91,20 @@ export async function renderCatalog(root) {
     const products = visibleProducts();
     const mine = products.filter((product) => !product.is_preset);
     const presets = products.filter((product) => product.is_preset);
+    const readOnly = Boolean(ctx?.ledger?.readOnly);
     root.innerHTML = `
       <section class="tight">
         <div class="card-soft tight">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm text-soil-700/60">мои ${mine.length} · справочник ${presets.length}</span>
-            <div class="flex gap-2">
+            ${
+              readOnly
+                ? ''
+                : `<div class="flex gap-2">
               <button type="button" id="new-group" class="btn-secondary btn-compact">Новая группа</button>
               <button type="button" id="edit-groups" class="btn-secondary btn-compact">Группы</button>
-            </div>
+            </div>`
+            }
           </div>
           <input class="field field-compact" id="catalog-search" type="search" placeholder="Название…" value="${escapeHtml(state.search)}" />
           <div class="chip-scroll" id="catalog-filters">
@@ -113,12 +118,12 @@ export async function renderCatalog(root) {
               )
               .join('')}
           </div>
-          <button type="button" id="new-product" class="btn-primary btn-compact w-full">Новая позиция</button>
+          ${readOnly ? '' : '<button type="button" id="new-product" class="btn-primary btn-compact w-full">Новая позиция</button>'}
         </div>
         <div class="card-soft">
           <h2 class="catalog-section-title">Мои позиции</h2>
           <p class="catalog-note">Ваши названия. История и отчёты показывают именно их. Эти строки можно изменить.</p>
-          ${renderProductRows(mine, true)}
+          ${renderProductRows(mine, !readOnly)}
         </div>
         <div class="card-soft catalog-shared">
           <h2 class="catalog-section-title">Общий каталог</h2>
@@ -148,9 +153,12 @@ export async function renderCatalog(root) {
       });
     });
 
-    root.querySelector('#new-product').onclick = () => openProductForm(null);
-    root.querySelector('#new-group').onclick = () => openGroupForm(null);
-    root.querySelector('#edit-groups').onclick = () => openGroupsSheet();
+    const newProduct = root.querySelector('#new-product');
+    const newGroup = root.querySelector('#new-group');
+    const editGroups = root.querySelector('#edit-groups');
+    if (newProduct) newProduct.onclick = () => openProductForm(null);
+    if (newGroup) newGroup.onclick = () => openGroupForm(null);
+    if (editGroups) editGroups.onclick = () => openGroupsSheet();
     root.querySelectorAll('[data-edit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const product = state.products.find((item) => String(item.id) === btn.dataset.edit);

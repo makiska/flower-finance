@@ -33,13 +33,17 @@ export async function renderHome(root, ctx) {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-2">
+        ${
+          ctx.ledger?.readOnly
+            ? ''
+            : `<div class="grid grid-cols-1 gap-2">
           <button type="button" data-action="sale" class="btn-primary w-full">Продажа</button>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" data-action="purchase" class="btn-amber w-full">Закупка</button>
             <button type="button" data-action="expense" class="btn-amber w-full">Расходник</button>
           </div>
-        </div>
+        </div>`
+        }
 
         <div class="card-soft">
           <div class="mb-1 flex items-center justify-between">
@@ -47,7 +51,7 @@ export async function renderHome(root, ctx) {
             <button type="button" data-goto="history" class="min-h-touch px-2 text-sm font-medium text-leaf-600">Все</button>
           </div>
           <div id="home-ops">
-            ${ops.items.length ? ops.items.map(renderOpRow).join('') : '<p class="py-4 text-sm text-soil-700/60">Пока нет операций</p>'}
+            ${ops.items.length ? ops.items.map((op) => renderOpRow(op, ctx.ledger)).join('') : '<p class="py-4 text-sm text-soil-700/60">Пока нет операций</p>'}
           </div>
         </div>
       </section>
@@ -95,14 +99,16 @@ export async function renderHome(root, ctx) {
   }
 }
 
-function renderOpRow(op) {
+function renderOpRow(op, ledger) {
   const sign = op.type === 'sale' ? '+' : '−';
+  const readOnly = Boolean(ledger?.readOnly);
   return `
     <div class="list-item">
       <div class="min-w-0 flex-1">
         <div class="item-title">${escapeHtml(operationTitle(op))}</div>
         <div class="op-meta">
           <span class="op-meta-bit op-${op.type}">${typeLabel(op.type)}</span>
+          ${ledger?.showOwner && op.owner_name ? `<span class="op-meta-bit">${escapeHtml(op.owner_name)}</span>` : ''}
           ${sourceLabel(op) ? `<span class="op-meta-bit">${sourceLabel(op)}</span>` : ''}
           <span class="op-meta-bit">${escapeHtml(formatDate(op.date))}</span>
           ${op.quantity > 1 ? `<span class="op-meta-bit">${op.quantity} шт</span>` : ''}
@@ -110,10 +116,14 @@ function renderOpRow(op) {
       </div>
       <div class="op-actions">
         <div class="font-semibold op-${op.type}">${sign}${escapeHtml(formatMoney(op.amount))}</div>
-        <div class="flex gap-1">
+        ${
+          readOnly
+            ? ''
+            : `<div class="flex gap-1">
           <button type="button" data-edit="${op.id}" class="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs">Изм.</button>
           <button type="button" data-delete="${op.id}" class="btn-danger text-xs">×</button>
-        </div>
+        </div>`
+        }
       </div>
     </div>
   `;

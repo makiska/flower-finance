@@ -8,6 +8,7 @@ const {
   queueCatalogCandidate,
   retireReplacedCandidate,
 } = require('../catalog');
+const { resolveLedgerView, assertWritable } = require('../ledger');
 
 const PRODUCT_SELECT = `
   SELECT
@@ -21,7 +22,7 @@ const PRODUCT_SELECT = `
     p.preset_id,
     p.shared,
     c.name AS category_name,
-    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND o.user_id = $1) AS operation_count
+    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND ($1 = '' OR o.user_id = $1)) AS operation_count
   FROM products p
   JOIN categories c ON c.id = p.category_id
 `;
@@ -64,6 +65,7 @@ async function findSameProduct(name, categoryId, exceptId = 0, userId = '') {
 
 async function createProductHandler(req, res, next) {
   try {
+    if (!assertWritable(req, res)) return;
     const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
     if (!name) {
       return res.status(400).json({ error: 'Укажите название' });
@@ -97,6 +99,7 @@ async function createProductHandler(req, res, next) {
 
 async function updateProductHandler(req, res, next) {
   try {
+    if (!assertWritable(req, res)) return;
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Некорректный id' });
@@ -164,7 +167,12 @@ function createProductsRouter() {
     try {
       const search = String(req.query.search || '').trim();
       const categoryId = Number(req.query.category_id);
-      let rows = await listItems({ userId: req.auth?.userId, search });
+      const view = resolveLedgerView(req);
+      let rows = await listItems({
+        userId: view.all ? '' : view.userId,
+        presetsOnly: view.all,
+        search,
+      });
       if (Number.isInteger(categoryId) && categoryId > 0) {
         rows = rows.filter((row) => Number(row.category_id) === categoryId);
       }

@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { rememberTelegramUser } = require('./ledger');
 
 const INIT_DATA_MAX_AGE_SEC = 86400; // 24h
 
@@ -134,6 +135,7 @@ function requireAppAuth() {
             userId,
             user: tg.user,
           };
+          await rememberTelegramUser(tg.user);
           return next();
         }
         if (

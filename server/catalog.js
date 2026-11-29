@@ -232,6 +232,8 @@ async function migrateExistingCatalog() {
     [ownerId]
   );
   const claimedLedger = await claimLegacyLedger(ownerId);
+  const { ensureAppUsers } = require('./ledger');
+  await ensureAppUsers();
   await fillSubgroups();
   const seed = await seedPresetPlants();
   await absorbPromotedCopies();
@@ -444,7 +446,7 @@ const ITEM_SELECT = `
     p.preset_id,
     p.shared,
     c.name AS category_name,
-    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND o.user_id = $1) AS operation_count
+    (SELECT COUNT(*)::int FROM operations o WHERE o.product_id = p.id AND ($1 = '' OR o.user_id = $1)) AS operation_count
   FROM products p
   JOIN categories c ON c.id = p.category_id
 `;
@@ -496,9 +498,9 @@ function searchScore(name, tokens) {
   return score;
 }
 
-async function listItems({ userId, search = '' }) {
+async function listItems({ userId, search = '', presetsOnly = false }) {
   const params = [String(userId || '')];
-  const where = ['(p.is_preset = true OR p.user_id = $1)'];
+  const where = [presetsOnly ? 'p.is_preset = true' : '(p.is_preset = true OR p.user_id = $1)'];
   const tokens = searchTokens(search);
   for (const token of tokens) {
     params.push(`%${escapeLike(token)}%`);

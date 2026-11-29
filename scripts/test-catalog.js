@@ -180,6 +180,8 @@ async function main() {
   assert.equal(report.summary.revenue, 1500);
   const stranger = await loadAnalytics('month', '222');
   assert.equal(stranger.summary.revenue, 0);
+  const everyone = await loadAnalytics('month', null);
+  assert.equal(everyone.summary.revenue, 1500);
   assert.ok(report.dynamics.length >= 1);
   assert.ok(report.by_subgroup.some((row) => row.subgroup === 'Монстеры' && row.quantity === 2));
 
@@ -229,6 +231,20 @@ async function main() {
   assert.equal(stolen.status, 404);
   const keptSale = await sqlOne('SELECT id FROM operations WHERE id = $1', [sale.id]);
   assert.ok(keptSale);
+  const adminList = await fetch(`${base}/api/operations`, { headers: { 'x-user': '296676631' } });
+  const adminBody = await adminList.json();
+  assert.ok(adminBody.items.some((row) => Number(row.id) === Number(sale.id)));
+  assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Мама');
+  const blocked = await fetch(`${base}/api/operations/${sale.id}`, {
+    method: 'DELETE',
+    headers: { 'x-user': '296676631', 'x-ledger-view': 'all' },
+  });
+  assert.equal(blocked.status, 403);
+  const spoof = await fetch(`${base}/api/operations`, {
+    headers: { 'x-user': '222', 'x-ledger-view': 'all' },
+  });
+  const spoofBody = await spoof.json();
+  assert.equal(spoofBody.items.some((row) => Number(row.id) === Number(sale.id)), false);
   server.close();
 
   const finalOps = await sqlOne('SELECT COUNT(*)::int AS c FROM operations');
