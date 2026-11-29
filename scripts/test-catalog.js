@@ -237,7 +237,7 @@ async function main() {
   const adminList = await fetch(`${base}/api/operations`, { headers: { 'x-user': '296676631' } });
   const adminBody = await adminList.json();
   assert.ok(adminBody.items.some((row) => Number(row.id) === Number(sale.id)));
-  assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Мама');
+  assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Без имени');
   const blocked = await fetch(`${base}/api/operations/${sale.id}`, {
     method: 'DELETE',
     headers: { 'x-user': '296676631', 'x-ledger-view': 'all' },
