@@ -1,8 +1,9 @@
 name: Deploy
 
+# A push does not touch the server. The live checkout stays on whatever
+# branch is already there. Run this by hand when that branch should be updated.
 on:
-  push:
-    branches: [master]
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -20,9 +21,9 @@ jobs:
           ssh -i ~/.ssh/flower_deploy -o StrictHostKeyChecking=yes root@"$SSH_HOST" 'bash -s' << 'EOF'
           set -euo pipefail
           cd /var/www/flower-finance
-          git fetch origin master
-          git checkout -f master
-          git reset --hard origin/master
+          branch=$(git rev-parse --abbrev-ref HEAD)
+          git fetch origin "$branch"
+          git reset --hard FETCH_HEAD
           npm install --omit=dev
           pm2 startOrReload /var/www/flower-finance-data/ecosystem.config.cjs --update-env
           pm2 save

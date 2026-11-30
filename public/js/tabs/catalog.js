@@ -92,18 +92,19 @@ export async function renderCatalog(root, ctx) {
     const mine = products.filter((product) => !product.is_preset);
     const presets = products.filter((product) => product.is_preset);
     const readOnly = Boolean(ctx?.ledger?.readOnly);
+    const canManageGroups = Boolean(ctx?.isAdmin) && !readOnly;
     root.innerHTML = `
       <section class="tight">
         <div class="card-soft tight">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm text-soil-700/60">мои ${mine.length} · справочник ${presets.length}</span>
             ${
-              readOnly
-                ? ''
-                : `<div class="flex gap-2">
+              canManageGroups
+                ? `<div class="flex gap-2">
               <button type="button" id="new-group" class="btn-secondary btn-compact">Новая группа</button>
               <button type="button" id="edit-groups" class="btn-secondary btn-compact">Группы</button>
             </div>`
+                : ''
             }
           </div>
           <input class="field field-compact" id="catalog-search" type="search" placeholder="Название…" value="${escapeHtml(state.search)}" />

@@ -51,7 +51,7 @@ export async function renderHome(root, ctx) {
             <button type="button" data-goto="history" class="min-h-touch px-2 text-sm font-medium text-leaf-600">Все</button>
           </div>
           <div id="home-ops">
-            ${ops.items.length ? ops.items.map((op) => renderOpRow(op, ctx.ledger)).join('') : '<p class="py-4 text-sm text-soil-700/60">Пока нет операций</p>'}
+            ${ops.items.length ? ops.items.map((op) => renderOpRow(op, ctx.ledger, ctx.isAdmin)).join('') : '<p class="py-4 text-sm text-soil-700/60">Пока нет операций</p>'}
           </div>
         </div>
       </section>
@@ -99,9 +99,10 @@ export async function renderHome(root, ctx) {
   }
 }
 
-function renderOpRow(op, ledger) {
+function renderOpRow(op, ledger, isAdmin) {
   const sign = op.type === 'sale' ? '+' : '−';
   const readOnly = Boolean(ledger?.readOnly);
+  const canEdit = !readOnly || Boolean(isAdmin);
   return `
     <div class="list-item">
       <div class="min-w-0 flex-1">
@@ -117,12 +118,12 @@ function renderOpRow(op, ledger) {
       <div class="op-actions">
         <div class="font-semibold op-${op.type}">${sign}${escapeHtml(formatMoney(op.amount))}</div>
         ${
-          readOnly
-            ? ''
-            : `<div class="flex gap-1">
+          canEdit
+            ? `<div class="flex gap-1">
           <button type="button" data-edit="${op.id}" class="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs">Изм.</button>
           <button type="button" data-delete="${op.id}" class="btn-danger text-xs">×</button>
         </div>`
+            : ''
         }
       </div>
     </div>

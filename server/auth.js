@@ -14,40 +14,6 @@ function timingSafeEqualHex(a, b) {
   }
 }
 
-// Старый семейный список. Вход больше не ограничен им:
-// любой пользователь Telegram получает свою тетрадь.
-const DEFAULT_TELEGRAM_ALLOWLIST = ['296676631', '566523551'];
-
-/**
- * Family IDs always allowed. Optional env may add more numeric IDs;
- * non-numeric secret values are ignored.
- */
-function parseTelegramAllowlist() {
-  const ids = new Set(DEFAULT_TELEGRAM_ALLOWLIST);
-  const raw =
-    process.env.TELEGRAM_ALLOWED_USER_IDS?.trim() ||
-    process.env.TELEGRAM_ALLOWLIST?.trim() ||
-    '';
-  for (const part of raw.split(/[,\s]+/)) {
-    const cleaned = part.trim();
-    if (!cleaned || !/^\d+$/.test(cleaned)) continue;
-    ids.add(cleaned);
-  }
-  return ids;
-}
-
-function isTelegramUserAllowed(user) {
-  const allowlist = parseTelegramAllowlist();
-  if (allowlist.size === 0) {
-    return { ok: false, reason: 'allowlist_empty' };
-  }
-  const id = user?.id != null ? String(user.id) : '';
-  if (!id || !allowlist.has(id)) {
-    return { ok: false, reason: 'not_allowlisted' };
-  }
-  return { ok: true, allowlistSize: allowlist.size };
-}
-
 /**
  * Validate Telegram Mini App initData (HMAC-SHA256) per Telegram docs.
  * Never log the bot token.
@@ -111,8 +77,8 @@ async function loadCursorIdentity(req) {
 }
 
 /**
- * Express middleware: require Telegram WebApp initData (allowlisted user)
- * and/or Cursor app identity (private/team gate).
+ * Express middleware: a valid Telegram WebApp initData or a verified Cursor
+ * identity. Any Telegram user gets their own ledger.
  */
 function requireAppAuth() {
   return async function authMiddleware(req, res, next) {
@@ -188,7 +154,5 @@ function assertAuthed(req, res) {
 module.exports = {
   requireAppAuth,
   validateTelegramInitData,
-  parseTelegramAllowlist,
-  isTelegramUserAllowed,
   assertAuthed,
 };

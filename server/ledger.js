@@ -1,7 +1,10 @@
 const { sql, sqlOne } = require('./db');
 
+const telegramLookupTried = new Set();
+let appUsersReady = false;
+
 function shopUserId() {
-  return process.env.SHOP_USER_TELEGRAM_ID?.trim() || '566523551';
+  return process.env.SHOP_USER_TELEGRAM_ID?.trim() || '296676631';
 }
 
 function isAdmin(req) {
@@ -35,6 +38,7 @@ function assertWritable(req, res) {
 }
 
 async function ensureAppUsers() {
+  if (appUsersReady) return;
   await sql(`CREATE TABLE IF NOT EXISTS app_users (
     telegram_id TEXT PRIMARY KEY,
     first_name TEXT,
@@ -56,10 +60,60 @@ async function ensureAppUsers() {
   );
   await sql(
     `UPDATE app_users
-     SET first_name = 'Мама'
-     WHERE telegram_id = $1 AND (first_name IS NULL OR first_name = '')`,
+     SET first_name = NULL
+     WHERE telegram_id = $1
+       AND first_name = 'Мама'
+       AND COALESCE(btrim(last_name), '') = ''
+       AND COALESCE(btrim(username), '') = ''`,
     [shopUserId()]
   );
+  await fillNamesFromTelegram();
+  appUsersReady = true;
+}
+
+async function fillNamesFromTelegram() {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+  if (!token) return;
+  const rows = await sql(
+    `SELECT telegram_id FROM app_users
+     WHERE COALESCE(btrim(first_name), '') = ''
+       AND COALESCE(btrim(last_name), '') = ''
+       AND COALESCE(btrim(username), '') = ''`
+  );
+  for (const row of rows) {
+    const id = String(row.telegram_id || '');
+    if (!/^\d+$/.test(id) || telegramLookupTried.has(id)) continue;
+    telegramLookupTried.add(id);
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${token}/getChat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: Number(id) }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const body = await response.json().catch(() => null);
+      const chat = body && body.ok ? body.result : null;
+      if (!chat || chat.type !== 'private') continue;
+      const first = String(chat.first_name || '').trim();
+      const last = String(chat.last_name || '').trim();
+      const username = String(chat.username || '').trim();
+      if (!first && !last && !username) continue;
+      await sql(
+        `UPDATE app_users
+         SET first_name = NULLIF($2, ''),
+             last_name = NULLIF($3, ''),
+             username = NULLIF($4, ''),
+             updated_at = NOW()
+         WHERE telegram_id = $1
+           AND COALESCE(btrim(first_name), '') = ''
+           AND COALESCE(btrim(last_name), '') = ''
+           AND COALESCE(btrim(username), '') = ''`,
+        [id, first, last, username]
+      );
+    } catch {
+      /* The list keeps «Без имени» until the next restart. */
+    }
+  }
 }
 
 async function rememberTelegramUser(user) {
@@ -100,6 +154,7 @@ module.exports = {
   displayName,
   resolveLedgerView,
   assertWritable,
+  isAdmin,
   ensureAppUsers,
   rememberTelegramUser,
   listLedgerUsers,
