@@ -1,6 +1,6 @@
 const express = require('express');
 const { sql, sqlOne } = require('../db');
-const { resolveLedgerView, assertWritable } = require('../ledger');
+const { resolveLedgerView, assertWritable, isAdmin } = require('../ledger');
 
 const ALLOWED_TYPES = new Set(['sale', 'purchase', 'expense']);
 
@@ -239,13 +239,16 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
-      if (!assertWritable(req, res)) return;
+      const admin = isAdmin(req);
+      if (!admin && !assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
       const existing = await sqlOne(
-        'SELECT * FROM operations WHERE id = $1 AND user_id = $2',
-        [id, userId]
+        admin
+          ? 'SELECT * FROM operations WHERE id = $1'
+          : 'SELECT * FROM operations WHERE id = $1 AND user_id = $2',
+        admin ? [id] : [id, userId]
       );
       if (!existing) {
         return res.status(404).json({ error: 'Операция не найдена' });
@@ -274,18 +277,25 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Для продажи/закупки нужен product_id' });
       }
 
+      const ownerId = String(existing.user_id || '');
       if (nextOp.product_id) {
-        const product = await usableProduct(nextOp.product_id, userId);
+        const product = await usableProduct(nextOp.product_id, ownerId);
         if (!product) {
           return res.status(404).json({ error: 'Товар не найден' });
         }
       }
 
       await sql(
-        `UPDATE operations
-         SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
-         WHERE id = $7 AND user_id = $8`,
-        [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id, userId]
+        admin
+          ? `UPDATE operations
+             SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
+             WHERE id = $7`
+          : `UPDATE operations
+             SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
+             WHERE id = $7 AND user_id = $8`,
+        admin
+          ? [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id]
+          : [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id, userId]
       );
 
       const row = await sqlOne(`${selectSql} WHERE o.id = $1`, [id]);
@@ -302,13 +312,16 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
-      if (!assertWritable(req, res)) return;
+      const admin = isAdmin(req);
+      if (!admin && !assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
       const deleted = await sqlOne(
-        'DELETE FROM operations WHERE id = $1 AND user_id = $2 RETURNING id',
-        [id, userId]
+        admin
+          ? 'DELETE FROM operations WHERE id = $1 RETURNING id'
+          : 'DELETE FROM operations WHERE id = $1 AND user_id = $2 RETURNING id',
+        admin ? [id] : [id, userId]
       );
       if (!deleted) {
         return res.status(404).json({ error: 'Операция не найдена' });

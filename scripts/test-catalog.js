@@ -238,11 +238,19 @@ async function main() {
   const adminBody = await adminList.json();
   assert.ok(adminBody.items.some((row) => Number(row.id) === Number(sale.id)));
   assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Без имени');
-  const blocked = await fetch(`${base}/api/operations/${sale.id}`, {
-    method: 'DELETE',
-    headers: { 'x-user': '296676631', 'x-ledger-view': 'all' },
+  const edited = await fetch(`${base}/api/operations/${sale.id}`, {
+    method: 'PUT',
+    headers: {
+      'content-type': 'application/json',
+      'x-user': '296676631',
+      'x-ledger-view': 'all',
+    },
+    body: JSON.stringify({ amount: 111 }),
   });
-  assert.equal(blocked.status, 403);
+  assert.equal(edited.status, 200);
+  const afterEdit = await sqlOne('SELECT user_id, amount FROM operations WHERE id = $1', [sale.id]);
+  assert.equal(String(afterEdit.user_id), '566523551');
+  assert.equal(Number(afterEdit.amount), 111);
   const spoof = await fetch(`${base}/api/operations`, {
     headers: { 'x-user': '222', 'x-ledger-view': 'all' },
   });

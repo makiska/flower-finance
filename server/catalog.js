@@ -168,29 +168,45 @@ async function seedPresetPlants() {
   await ensureFixedCategories();
   const file = path.join(__dirname, 'data', 'preset-plants.json');
   const presets = JSON.parse(await readFile(file, 'utf8'));
+  const categories = await sql('SELECT id, name FROM categories');
+  const categoryByName = new Map(categories.map((row) => [String(row.name).toLowerCase(), row]));
+  const existing = await sql(
+    'SELECT LOWER(name) AS name, category_id FROM products WHERE is_preset = true'
+  );
+  const have = new Set(existing.map((row) => `${row.category_id}\n${row.name}`));
   let inserted = 0;
   for (const plant of presets) {
     const name = cleanName(plant.name);
     const group = cleanName(plant.group);
     const subgroup = cleanName(plant.subgroup) || detectSubgroup(name, group);
     if (!name || !group) continue;
-    const category = await sqlOne('SELECT id FROM categories WHERE LOWER(name) = LOWER($1)', [group]);
+    const category = categoryByName.get(group.toLowerCase());
     if (!category) throw new Error(`В справочнике неизвестная группа: ${group}`);
-    const existing = await sqlOne(
-      `SELECT p.id
-       FROM products p
-       WHERE p.is_preset = true AND LOWER(p.name) = LOWER($1) AND p.category_id = $2`,
-      [name, category.id]
-    );
-    if (existing) continue;
+    const key = `${category.id}\n${name.toLowerCase()}`;
+    if (have.has(key)) continue;
     await sql(
       `INSERT INTO products (name, category_id, subgroup, user_id, is_preset, shared)
        VALUES ($1, $2, $3, NULL, true, false)`,
       [name, category.id, subgroup || null]
     );
+    have.add(key);
     inserted += 1;
   }
   return { total: presets.length, inserted };
+}
+
+async function runOnce(name, work) {
+  await sql(
+    `CREATE TABLE IF NOT EXISTS schema_migrations (
+      name TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`
+  );
+  const done = await sqlOne('SELECT name FROM schema_migrations WHERE name = $1', [name]);
+  if (done) return false;
+  await work();
+  await sql('INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING', [name]);
+  return true;
 }
 
 async function ensureCatalogSchema() {
@@ -236,7 +252,7 @@ async function migrateExistingCatalog() {
   await ensureAppUsers();
   await fillSubgroups();
   const seed = await seedPresetPlants();
-  await absorbPromotedCopies();
+  await runOnce('absorb-promoted-copies-v1', absorbPromotedCopies);
   await linkPresetIds();
 
   const operationsAfter = await countOperations();

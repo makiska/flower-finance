@@ -1,6 +1,7 @@
 const { sql, sqlOne } = require('./db');
 
 const telegramLookupTried = new Set();
+let appUsersReady = false;
 
 function shopUserId() {
   return process.env.SHOP_USER_TELEGRAM_ID?.trim() || '296676631';
@@ -37,6 +38,7 @@ function assertWritable(req, res) {
 }
 
 async function ensureAppUsers() {
+  if (appUsersReady) return;
   await sql(`CREATE TABLE IF NOT EXISTS app_users (
     telegram_id TEXT PRIMARY KEY,
     first_name TEXT,
@@ -66,6 +68,7 @@ async function ensureAppUsers() {
     [shopUserId()]
   );
   await fillNamesFromTelegram();
+  appUsersReady = true;
 }
 
 async function fillNamesFromTelegram() {
@@ -151,6 +154,7 @@ module.exports = {
   displayName,
   resolveLedgerView,
   assertWritable,
+  isAdmin,
   ensureAppUsers,
   rememberTelegramUser,
   listLedgerUsers,

@@ -14,11 +14,6 @@ export async function renderProfile(root) {
   root.innerHTML = `
     <section class="space-y-4">
       <div class="card-soft space-y-3">
-        <h2 class="text-lg font-semibold">Подписка</h2>
-        <p class="text-sm text-soil-700/80">Учёт сейчас открыт без оплаты. Статус подписки будет показан здесь.</p>
-      </div>
-
-      <div class="card-soft space-y-3">
         <h2 class="text-lg font-semibold">Обучение</h2>
         <ul class="space-y-3 text-sm text-soil-700/80">
           <li>На главной создаются продажа, закупка и расходник.</li>
