@@ -1,6 +1,7 @@
 const express = require('express');
 const { sql, sqlOne } = require('../db');
-const { resolveLedgerView, assertWritable, isAdmin } = require('../ledger');
+const { resolveLedgerView, assertWritable, isAdmin, zoneForView } = require('../ledger');
+const { monthBounds, zoneCaption } = require('../time');
 
 const ALLOWED_TYPES = new Set(['sale', 'purchase', 'expense']);
 
@@ -9,12 +10,6 @@ function parseDate(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();
-}
-
-function monthBounds(now = new Date()) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  return { start: start.toISOString(), end: end.toISOString() };
 }
 
 function validateOperationBody(body, { partial = false } = {}) {
@@ -123,6 +118,7 @@ function createOperationsRouter() {
 
       const view = resolveLedgerView(req);
       if (!view.all && !view.userId) return res.status(401).json({ error: 'Требуется авторизация' });
+      const zone = await zoneForView(view);
 
       const where = [];
       const params = [];
@@ -142,7 +138,7 @@ function createOperationsRouter() {
       }
 
       if (period === 'month') {
-        const { start, end } = monthBounds();
+        const { start, end } = monthBounds(new Date(), zone);
         params.push(start);
         const startIdx = params.length;
         params.push(end);
@@ -174,7 +170,14 @@ function createOperationsRouter() {
         countParams
       );
 
-      res.json({ items: rows, total: totalRow?.c ?? 0, limit, offset });
+      res.json({
+        items: rows,
+        total: totalRow?.c ?? 0,
+        limit,
+        offset,
+        timezone: zone,
+        timezone_label: zoneCaption(zone, view.all),
+      });
     } catch (err) {
       next(err);
     }

@@ -56,6 +56,11 @@ function asArray(data) {
 export const api = {
   getCategories: async () => asArray(await request('/api/categories')),
   getMe: () => request('/api/me'),
+  setTimezone: (timezone) =>
+    request('/api/me/timezone', {
+      method: 'POST',
+      body: JSON.stringify({ timezone }),
+    }),
   getUsers: () => request('/api/users'),
   getItems: async (search = '') => {
     const params = new URLSearchParams();

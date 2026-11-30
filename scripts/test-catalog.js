@@ -18,6 +18,8 @@ const {
   isAdminUser,
 } = require('../server/catalog');
 const { loadAnalytics } = require('../server/routes/analytics');
+const { monthBounds } = require('../server/time');
+const { saveUserTimeZone } = require('../server/ledger');
 const { createOperationsRouter } = require('../server/routes/operations');
 const { createCategoryHandler } = require('../server/routes/categories');
 
@@ -184,6 +186,31 @@ async function main() {
   assert.equal(stranger.summary.revenue, 0);
   const everyone = await loadAnalytics('month', null);
   assert.equal(everyone.summary.revenue, 1500);
+  assert.equal(everyone.timezone, 'Europe/Moscow');
+  assert.equal(everyone.timezone_label, 'Сутки по Москве');
+  const late = new Date('2026-11-30T18:30:00Z');
+  const moscowMonth = monthBounds(late, 'Europe/Moscow');
+  assert.equal(moscowMonth.start, '2026-10-31T21:00:00.000Z');
+  assert.equal(moscowMonth.end, '2026-11-30T21:00:00.000Z');
+  const khabarovskMonth = monthBounds(late, 'Asia/Vladivostok');
+  assert.equal(khabarovskMonth.start, '2026-11-30T14:00:00.000Z');
+  assert.equal(khabarovskMonth.end, '2026-12-31T14:00:00.000Z');
+  assert.equal(await saveUserTimeZone('777', 'Mars/Base'), false);
+  assert.equal(await saveUserTimeZone('777', 'Asia/Vladivostok'), true);
+  const night = await sqlOne(
+    `INSERT INTO operations (type, product_id, quantity, amount, comment, date, user_id)
+     VALUES ('sale', $1, 1, 9, 'ночь', '2026-11-30T15:00:00.000Z', '777')
+     RETURNING id`,
+    [presetRare.id]
+  );
+  const farLedger = await loadAnalytics('all', '777', 'Asia/Vladivostok');
+  assert.equal(farLedger.summary.revenue, 9);
+  assert.deepEqual(farLedger.by_month.map((row) => row.month), ['2026-12']);
+  assert.equal(farLedger.by_weekday.find((row) => row.weekday === 2).revenue, 9);
+  assert.match(farLedger.timezone_label, /Владивосток|Asia\/Vladivostok/);
+  const nightAsMoscow = await loadAnalytics('all', '777', 'Europe/Moscow');
+  assert.deepEqual(nightAsMoscow.by_month.map((row) => row.month), ['2026-11']);
+  assert.equal(nightAsMoscow.by_weekday.find((row) => row.weekday === 1).revenue, 9);
   assert.ok(report.dynamics.length >= 1);
   assert.ok(report.by_subgroup.some((row) => row.subgroup === 'Монстеры' && row.quantity === 2));
 
@@ -238,6 +265,14 @@ async function main() {
   const adminBody = await adminList.json();
   assert.ok(adminBody.items.some((row) => Number(row.id) === Number(sale.id)));
   assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Без имени');
+  assert.equal(adminBody.timezone, 'Europe/Moscow');
+  assert.equal(adminBody.timezone_label, 'Сутки по Москве');
+  const farList = await fetch(`${base}/api/operations`, {
+    headers: { 'x-user': '296676631', 'x-ledger-view': '777' },
+  });
+  const farBody = await farList.json();
+  assert.equal(farBody.timezone, 'Asia/Vladivostok');
+  assert.ok(farBody.items.some((row) => Number(row.id) === Number(night.id)));
   const edited = await fetch(`${base}/api/operations/${sale.id}`, {
     method: 'PUT',
     headers: {
@@ -270,6 +305,7 @@ async function main() {
   assert.equal(allowedGroup.status, 201);
   server.close();
 
+  await sql('DELETE FROM operations WHERE id = $1', [night.id]);
   const finalOps = await sqlOne('SELECT COUNT(*)::int AS c FROM operations');
   assert.equal(Number(finalOps.c), 4);
   console.log('catalog_ok', first.presetAfter, 'presets');
