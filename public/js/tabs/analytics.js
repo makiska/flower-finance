@@ -29,6 +29,7 @@ export async function renderAnalytics(root) {
               <button type="button" data-period="month" class="chip chip-compact ${period === 'month' ? 'active' : ''}">Текущий месяц</button>
               <button type="button" data-period="all" class="chip chip-compact ${period === 'all' ? 'active' : ''}">Всё время</button>
             </div>
+            <p class="text-xs text-soil-700/50">${escapeHtml(data.timezone_label || 'Сутки по Москве')}</p>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <div class="text-xs text-soil-700/60">Выручка</div>

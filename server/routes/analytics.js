@@ -1,10 +1,11 @@
 const express = require('express');
 const { sql } = require('../db');
-const { monthBounds } = require('./operations');
-const { resolveLedgerView } = require('../ledger');
+const { monthBounds, SHOP_TIMEZONE, zoneCaption } = require('../time');
+const { resolveLedgerView, zoneForView } = require('../ledger');
 
-async function loadAnalytics(periodValue, userId) {
+async function loadAnalytics(periodValue, userId, timeZone = SHOP_TIMEZONE) {
   const period = String(periodValue || 'month');
+  const zone = timeZone || SHOP_TIMEZONE;
   try {
       const all = userId == null;
       const params = [];
@@ -13,12 +14,15 @@ async function loadAnalytics(periodValue, userId) {
       let dateFilter = '';
 
       if (period === 'month') {
-        const { start, end } = monthBounds();
+        const { start, end } = monthBounds(new Date(), zone);
         params.push(start, end);
         const from = params.length - 1;
         const to = params.length;
         dateFilter = `AND o.date >= $${from} AND o.date < $${to}`;
       }
+      const zoneIdx = params.length + 1;
+      const local = `(o.date AT TIME ZONE $${zoneIdx}::text)`;
+      const zonedParams = [...params, zone];
 
       const summaryRows = await sql(
         `SELECT
@@ -44,14 +48,14 @@ async function loadAnalytics(periodValue, userId) {
       if (period === 'month') {
         const rows = await sql(
           `SELECT
-             (o.date AT TIME ZONE 'UTC')::date::text AS bucket,
+             ${local}::date::text AS bucket,
              COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
              COALESCE(SUM(CASE WHEN type IN ('purchase', 'expense') THEN amount ELSE 0 END), 0) AS costs
            FROM operations o
            WHERE ${userFilter} ${dateFilter}
-           GROUP BY (o.date AT TIME ZONE 'UTC')::date
+           GROUP BY ${local}::date
            ORDER BY bucket`,
-          params
+          zonedParams
         );
         dynamics = rows.map((row) => ({
           label: row.bucket,
@@ -62,14 +66,14 @@ async function loadAnalytics(periodValue, userId) {
       } else {
         const rows = await sql(
           `SELECT
-             to_char(o.date AT TIME ZONE 'UTC', 'YYYY-MM') AS bucket,
+             to_char(${local}, 'YYYY-MM') AS bucket,
              COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
              COALESCE(SUM(CASE WHEN type IN ('purchase', 'expense') THEN amount ELSE 0 END), 0) AS costs
            FROM operations o
            WHERE ${userFilter}
-           GROUP BY to_char(o.date AT TIME ZONE 'UTC', 'YYYY-MM')
+           GROUP BY to_char(${local}, 'YYYY-MM')
            ORDER BY bucket`,
-          all ? [] : [params[0]]
+          zonedParams
         );
         dynamics = rows.map((row) => ({
           label: row.bucket,
@@ -82,14 +86,14 @@ async function loadAnalytics(periodValue, userId) {
       // EXTRACT(DOW …) 0=Sunday — same as SQLite strftime('%w')
       const weekdayRaw = await sql(
         `SELECT
-           EXTRACT(DOW FROM o.date AT TIME ZONE 'UTC')::int AS weekday,
+           EXTRACT(DOW FROM ${local})::int AS weekday,
            COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
            COALESCE(SUM(CASE WHEN type = 'sale' THEN quantity ELSE 0 END), 0) AS quantity
          FROM operations o
          WHERE ${userFilter} AND o.type = 'sale' ${dateFilter}
          GROUP BY weekday
          ORDER BY weekday`,
-        params
+        zonedParams
       );
 
       const weekdayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -105,14 +109,14 @@ async function loadAnalytics(periodValue, userId) {
 
       const byMonth = (await sql(
         `SELECT
-           to_char(o.date AT TIME ZONE 'UTC', 'YYYY-MM') AS month,
+           to_char(${local}, 'YYYY-MM') AS month,
            COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
            COALESCE(SUM(CASE WHEN type = 'sale' THEN quantity ELSE 0 END), 0) AS quantity
          FROM operations o
          WHERE ${userFilter} AND o.type = 'sale' ${dateFilter}
          GROUP BY month
          ORDER BY month`,
-        params
+        zonedParams
       )).map((r) => ({
         month: r.month,
         revenue: Number(r.revenue) || 0,
@@ -220,6 +224,8 @@ async function loadAnalytics(periodValue, userId) {
 
       return {
         period: period === 'all' ? 'all' : 'month',
+        timezone: zone,
+        timezone_label: zoneCaption(zone, all),
         summary: {
           revenue,
           costs,
@@ -250,7 +256,8 @@ function createAnalyticsRouter() {
   router.get('/', async (req, res, next) => {
     try {
       const view = resolveLedgerView(req);
-      res.json(await loadAnalytics(req.query.period, view.all ? null : view.userId));
+      const zone = await zoneForView(view);
+      res.json(await loadAnalytics(req.query.period, view.all ? null : view.userId, zone));
     } catch (err) {
       next(err);
     }

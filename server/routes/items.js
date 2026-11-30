@@ -3,7 +3,8 @@ const {
   createPersonalItem,
   isAdminUser,
 } = require('../catalog');
-const { resolveLedgerView, assertWritable, listLedgerUsers } = require('../ledger');
+const { resolveLedgerView, assertWritable, listLedgerUsers, userTimeZone, saveUserTimeZone } = require('../ledger');
+const { timeZonePlace } = require('../time');
 
 async function listItemsHandler(req, res, next) {
   try {
@@ -46,17 +47,38 @@ async function usersHandler(req, res, next) {
   }
 }
 
-function meHandler(req, res) {
-  res.json({
-    userId: req.auth?.userId || null,
-    authType: req.auth?.type || null,
-    isAdmin: isAdminUser(req),
-  });
+async function meHandler(req, res, next) {
+  try {
+    const zone = await userTimeZone(req.auth?.userId);
+    res.json({
+      userId: req.auth?.userId || null,
+      authType: req.auth?.type || null,
+      isAdmin: isAdminUser(req),
+      timezone: zone,
+      place: timeZonePlace(zone),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function saveTimezoneHandler(req, res, next) {
+  try {
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+    const saved = await saveUserTimeZone(userId, req.body?.timezone);
+    if (!saved) return res.status(400).json({ error: 'Неизвестный часовой пояс' });
+    const zone = await userTimeZone(userId);
+    res.json({ timezone: zone, place: timeZonePlace(zone) });
+  } catch (err) {
+    next(err);
+  }
 }
 
 module.exports = {
   listItemsHandler,
   createItemHandler,
   meHandler,
+  saveTimezoneHandler,
   usersHandler,
 };

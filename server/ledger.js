@@ -1,4 +1,5 @@
 const { sql, sqlOne } = require('./db');
+const { SHOP_TIMEZONE, isValidTimeZone, normalizeTimeZone } = require('./time');
 
 const telegramLookupTried = new Set();
 let appUsersReady = false;
@@ -44,8 +45,12 @@ async function ensureAppUsers() {
     first_name TEXT,
     last_name TEXT,
     username TEXT,
+    timezone TEXT NOT NULL DEFAULT 'Europe/Moscow',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await sql(
+    `ALTER TABLE app_users ADD COLUMN IF NOT EXISTS timezone TEXT NOT NULL DEFAULT 'Europe/Moscow'`
+  );
   await sql(
     `INSERT INTO app_users (telegram_id)
      SELECT DISTINCT user_id FROM operations
@@ -137,6 +142,34 @@ async function rememberTelegramUser(user) {
   );
 }
 
+async function userTimeZone(userId) {
+  if (!userId) return SHOP_TIMEZONE;
+  await ensureAppUsers();
+  const row = await sqlOne('SELECT timezone FROM app_users WHERE telegram_id = $1', [String(userId)]);
+  return normalizeTimeZone(row?.timezone);
+}
+
+async function zoneForView(view) {
+  if (!view || view.all) return SHOP_TIMEZONE;
+  return userTimeZone(view.userId);
+}
+
+async function saveUserTimeZone(userId, timeZone) {
+  const id = String(userId || '');
+  const zone = String(timeZone || '').trim();
+  if (!id || !isValidTimeZone(zone)) return false;
+  await ensureAppUsers();
+  await sql(
+    `INSERT INTO app_users (telegram_id, timezone, updated_at)
+     VALUES ($1, $2, NOW())
+     ON CONFLICT (telegram_id) DO UPDATE SET
+       timezone = EXCLUDED.timezone,
+       updated_at = NOW()`,
+    [id, zone]
+  );
+  return true;
+}
+
 async function listLedgerUsers() {
   await ensureAppUsers();
   const rows = await sql(
@@ -157,5 +190,8 @@ module.exports = {
   isAdmin,
   ensureAppUsers,
   rememberTelegramUser,
+  userTimeZone,
+  zoneForView,
+  saveUserTimeZone,
   listLedgerUsers,
 };
