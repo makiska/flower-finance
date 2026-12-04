@@ -13,7 +13,5 @@ export const PLANT_GROUPS = [
 export const FIXED_GROUPS = [...PLANT_GROUPS, 'Расходники'];
 
 export function itemBadge(item) {
-  const group = item.group || item.category_name || '';
-  if (item.subgroup) return `${group} · ${item.subgroup}`;
-  return group;
+  return item.group || item.category_name || '';
 }
