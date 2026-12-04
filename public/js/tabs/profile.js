@@ -71,8 +71,7 @@ async function loadCandidates(root) {
                 .map(
                   (item) => `
                   <button type="button" class="btn-secondary btn-compact" data-use-preset="${item.id}"
-                    data-name="${escapeHtml(item.name)}" data-group="${escapeHtml(item.group)}"
-                    data-subgroup="${escapeHtml(item.subgroup || '')}">
+                    data-name="${escapeHtml(item.name)}" data-group="${escapeHtml(item.group)}">
                     ${escapeHtml(item.name)} · ${escapeHtml(item.group)} · ${Math.round(Number(item.score) * 100)}%
                   </button>`
                 )
@@ -85,7 +84,6 @@ async function loadCandidates(root) {
             <div class="text-xs text-soil-700/60">${row.users_count} чел.</div>
             <input class="field field-compact" name="name" value="${escapeHtml(row.display_name)}" />
             <select class="field field-compact" name="group">${groups}</select>
-            <input class="field field-compact" name="subgroup" placeholder="Подгруппа" value="${escapeHtml(row.subgroup || '')}" />
             ${similarHtml}
             <div class="flex gap-2">
               <button type="submit" class="btn-primary btn-compact">Опубликовать и подменить</button>
@@ -105,7 +103,6 @@ async function loadCandidates(root) {
       };
       form.elements.name.addEventListener('input', clearPreset);
       form.elements.group.addEventListener('change', clearPreset);
-      form.elements.subgroup.addEventListener('input', clearPreset);
       form.querySelectorAll('[data-use-preset]').forEach((button) => {
         button.addEventListener('click', () => {
           form.dataset.presetId = button.dataset.usePreset || button.dataset.presetId || '';
@@ -113,7 +110,6 @@ async function loadCandidates(root) {
           if ([...form.elements.group.options].some((option) => option.value === button.dataset.group)) {
             form.elements.group.value = button.dataset.group;
           }
-          form.elements.subgroup.value = button.dataset.subgroup || '';
           form.querySelectorAll('[data-use-preset]').forEach((item) => item.classList.remove('active'));
           button.classList.add('active');
         });
@@ -125,7 +121,6 @@ async function loadCandidates(root) {
           const result = await api.approveCandidate(form.dataset.id, {
             name: String(data.get('name') || ''),
             group: String(data.get('group') || ''),
-            subgroup: String(data.get('subgroup') || ''),
             preset_id: form.dataset.presetId ? Number(form.dataset.presetId) : null,
           });
           const moved = Number(result?.moved_operations) || 0;

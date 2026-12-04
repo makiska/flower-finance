@@ -83,30 +83,6 @@ async function loadAnalytics(periodValue, userId, timeZone = SHOP_TIMEZONE) {
         }));
       }
 
-      // EXTRACT(DOW …) 0=Sunday — same as SQLite strftime('%w')
-      const weekdayRaw = await sql(
-        `SELECT
-           EXTRACT(DOW FROM ${local})::int AS weekday,
-           COALESCE(SUM(CASE WHEN type = 'sale' THEN amount ELSE 0 END), 0) AS revenue,
-           COALESCE(SUM(CASE WHEN type = 'sale' THEN quantity ELSE 0 END), 0) AS quantity
-         FROM operations o
-         WHERE ${userFilter} AND o.type = 'sale' ${dateFilter}
-         GROUP BY weekday
-         ORDER BY weekday`,
-        zonedParams
-      );
-
-      const weekdayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-      const byWeekday = weekdayNames.map((name, idx) => {
-        const found = weekdayRaw.find((r) => Number(r.weekday) === idx);
-        return {
-          weekday: idx,
-          label: name,
-          revenue: found ? Number(found.revenue) || 0 : 0,
-          quantity: found ? Number(found.quantity) || 0 : 0,
-        };
-      });
-
       const byMonth = (await sql(
         `SELECT
            to_char(${local}, 'YYYY-MM') AS month,
@@ -139,30 +115,6 @@ async function loadAnalytics(periodValue, userId, timeZone = SHOP_TIMEZONE) {
       )).map((r) => ({
         category_id: Number(r.category_id) || 0,
         category_name: r.category_name,
-        revenue: Number(r.revenue) || 0,
-        quantity: Number(r.quantity) || 0,
-      }));
-
-      const bySubgroup = (await sql(
-        `SELECT
-           c.name AS category_name,
-           p.subgroup AS subgroup,
-           COALESCE(SUM(o.amount), 0) AS revenue,
-           COALESCE(SUM(o.quantity), 0) AS quantity
-         FROM operations o
-         JOIN products p ON p.id = o.product_id
-         JOIN categories c ON c.id = p.category_id
-         WHERE ${userFilter}
-           AND o.type = 'sale'
-           AND p.subgroup IS NOT NULL
-           AND p.subgroup <> ''
-           ${dateFilter}
-         GROUP BY c.name, p.subgroup
-         ORDER BY c.name, revenue DESC`,
-        params
-      )).map((r) => ({
-        category_name: r.category_name,
-        subgroup: r.subgroup,
         revenue: Number(r.revenue) || 0,
         quantity: Number(r.quantity) || 0,
       }));
@@ -237,10 +189,8 @@ async function loadAnalytics(periodValue, userId, timeZone = SHOP_TIMEZONE) {
           average_check: Math.round(averageCheck * 100) / 100,
         },
         dynamics,
-        by_weekday: byWeekday,
         by_month: byMonth,
         by_category: byCategory,
-        by_subgroup: bySubgroup,
         top_products: topProducts,
         top_groups: topGroups,
         dead_stock: deadStock,
