@@ -1,6 +1,7 @@
 const express = require('express');
 const { sql, sqlOne } = require('../db');
-const { resolveLedgerView, assertWritable } = require('../ledger');
+const { resolveLedgerView, assertWritable, isAdmin, zoneForView } = require('../ledger');
+const { monthBounds, zoneCaption } = require('../time');
 
 const ALLOWED_TYPES = new Set(['sale', 'purchase', 'expense']);
 
@@ -9,12 +10,6 @@ function parseDate(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();
-}
-
-function monthBounds(now = new Date()) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  return { start: start.toISOString(), end: end.toISOString() };
 }
 
 function validateOperationBody(body, { partial = false } = {}) {
@@ -123,6 +118,7 @@ function createOperationsRouter() {
 
       const view = resolveLedgerView(req);
       if (!view.all && !view.userId) return res.status(401).json({ error: 'Требуется авторизация' });
+      const zone = await zoneForView(view);
 
       const where = [];
       const params = [];
@@ -142,7 +138,7 @@ function createOperationsRouter() {
       }
 
       if (period === 'month') {
-        const { start, end } = monthBounds();
+        const { start, end } = monthBounds(new Date(), zone);
         params.push(start);
         const startIdx = params.length;
         params.push(end);
@@ -174,7 +170,14 @@ function createOperationsRouter() {
         countParams
       );
 
-      res.json({ items: rows, total: totalRow?.c ?? 0, limit, offset });
+      res.json({
+        items: rows,
+        total: totalRow?.c ?? 0,
+        limit,
+        offset,
+        timezone: zone,
+        timezone_label: zoneCaption(zone, view.all),
+      });
     } catch (err) {
       next(err);
     }
@@ -239,13 +242,16 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
-      if (!assertWritable(req, res)) return;
+      const admin = isAdmin(req);
+      if (!admin && !assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
       const existing = await sqlOne(
-        'SELECT * FROM operations WHERE id = $1 AND user_id = $2',
-        [id, userId]
+        admin
+          ? 'SELECT * FROM operations WHERE id = $1'
+          : 'SELECT * FROM operations WHERE id = $1 AND user_id = $2',
+        admin ? [id] : [id, userId]
       );
       if (!existing) {
         return res.status(404).json({ error: 'Операция не найдена' });
@@ -274,18 +280,25 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Для продажи/закупки нужен product_id' });
       }
 
+      const ownerId = String(existing.user_id || '');
       if (nextOp.product_id) {
-        const product = await usableProduct(nextOp.product_id, userId);
+        const product = await usableProduct(nextOp.product_id, ownerId);
         if (!product) {
           return res.status(404).json({ error: 'Товар не найден' });
         }
       }
 
       await sql(
-        `UPDATE operations
-         SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
-         WHERE id = $7 AND user_id = $8`,
-        [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id, userId]
+        admin
+          ? `UPDATE operations
+             SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
+             WHERE id = $7`
+          : `UPDATE operations
+             SET type = $1, product_id = $2, quantity = $3, amount = $4, comment = $5, date = $6
+             WHERE id = $7 AND user_id = $8`,
+        admin
+          ? [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id]
+          : [nextOp.type, nextOp.product_id, nextOp.quantity, nextOp.amount, nextOp.comment, nextOp.date, id, userId]
       );
 
       const row = await sqlOne(`${selectSql} WHERE o.id = $1`, [id]);
@@ -302,13 +315,16 @@ function createOperationsRouter() {
         return res.status(400).json({ error: 'Некорректный id' });
       }
 
-      if (!assertWritable(req, res)) return;
+      const admin = isAdmin(req);
+      if (!admin && !assertWritable(req, res)) return;
       const userId = actorId(req);
       if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
 
       const deleted = await sqlOne(
-        'DELETE FROM operations WHERE id = $1 AND user_id = $2 RETURNING id',
-        [id, userId]
+        admin
+          ? 'DELETE FROM operations WHERE id = $1 RETURNING id'
+          : 'DELETE FROM operations WHERE id = $1 AND user_id = $2 RETURNING id',
+        admin ? [id] : [id, userId]
       );
       if (!deleted) {
         return res.status(404).json({ error: 'Операция не найдена' });

@@ -39,13 +39,14 @@ export async function renderHistory(root, ctx) {
               <button type="button" data-type="purchase" class="chip chip-compact ${state.type === 'purchase' ? 'active' : ''}">Закупки</button>
               <button type="button" data-type="expense" class="chip chip-compact ${state.type === 'expense' ? 'active' : ''}">Расходники</button>
             </div>
+            <p class="text-xs text-soil-700/50">${escapeHtml(data.timezone_label || 'Сутки по Москве')}</p>
           </div>
           <div class="card-soft">
             <p class="mb-2 text-sm text-soil-700/60">Найдено: ${data.total}</p>
             <div id="history-list">
               ${
                 data.items.length
-                  ? data.items.map((op) => renderRow(op, ctx?.ledger)).join('')
+                  ? data.items.map((op) => renderRow(op, ctx?.ledger, ctx?.isAdmin, data.timezone)).join('')
                   : '<p class="py-4 text-sm text-soil-700/60">Нет операций по фильтру</p>'
               }
             </div>
@@ -101,9 +102,10 @@ export async function renderHistory(root, ctx) {
   await load();
 }
 
-function renderRow(op, ledger) {
+function renderRow(op, ledger, isAdmin, timeZone) {
   const sign = op.type === 'sale' ? '+' : '−';
   const readOnly = Boolean(ledger?.readOnly);
+  const canEdit = !readOnly || Boolean(isAdmin);
   return `
     <div class="list-item">
       <div class="min-w-0 flex-1">
@@ -113,7 +115,7 @@ function renderRow(op, ledger) {
           ${ledger?.showOwner && op.owner_name ? `<span class="op-meta-bit">${escapeHtml(op.owner_name)}</span>` : ''}
           ${sourceLabel(op) ? `<span class="op-meta-bit">${sourceLabel(op)}</span>` : ''}
           ${op.category_name ? `<span class="op-meta-bit">${escapeHtml(op.category_name)}</span>` : ''}
-          <span class="op-meta-bit">${escapeHtml(formatDate(op.date))}</span>
+          <span class="op-meta-bit">${escapeHtml(formatDate(op.date, timeZone))}</span>
           ${op.type !== 'expense' ? `<span class="op-meta-bit">${op.quantity} шт</span>` : ''}
         </div>
         ${op.comment && op.type !== 'expense' ? `<div class="text-xs text-soil-700/50 mt-0.5">${escapeHtml(op.comment)}</div>` : ''}
@@ -121,12 +123,12 @@ function renderRow(op, ledger) {
       <div class="op-actions">
         <div class="font-semibold whitespace-nowrap op-${op.type}">${sign}${escapeHtml(formatMoney(op.amount))}</div>
         ${
-          readOnly
-            ? ''
-            : `<div class="flex gap-1">
+          canEdit
+            ? `<div class="flex gap-1">
           <button type="button" data-edit="${op.id}" class="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs">Изм.</button>
           <button type="button" data-delete="${op.id}" class="btn-danger text-xs">×</button>
         </div>`
+            : ''
         }
       </div>
     </div>

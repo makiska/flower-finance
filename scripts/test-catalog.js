@@ -2,11 +2,11 @@ delete process.env.DATABASE_URL;
 delete process.env.FLOWER_DATA_DIR;
 process.env.LEGACY_OWNER_TELEGRAM_ID = '296676631';
 process.env.ADMIN_TELEGRAM_ID = '296676631';
+process.env.SHOP_USER_TELEGRAM_ID = '566523551';
 
 const assert = require('node:assert/strict');
 const { sql, sqlOne, initDb } = require('../server/db');
 const {
-  detectSubgroup,
   scoreNames,
   createPersonalItem,
   listItems,
@@ -17,23 +17,12 @@ const {
   isAdminUser,
 } = require('../server/catalog');
 const { loadAnalytics } = require('../server/routes/analytics');
+const { monthBounds } = require('../server/time');
+const { saveUserTimeZone } = require('../server/ledger');
 const { createOperationsRouter } = require('../server/routes/operations');
-
-function check(name, value, subgroup) {
-  assert.equal(detectSubgroup(name, value), subgroup, `${name} -> ${subgroup}`);
-}
+const { createCategoryHandler } = require('../server/routes/categories');
 
 async function main() {
-  check('Монстера Альба', 'Ароидные', 'Монстеры');
-  check('Филодендрон ред', 'Ароидные', 'Филодендроны');
-  check('Бегония Макулата', 'Бегонии', 'Тростниковые (Кейн)');
-  check('Бегония Рекс Эскарго', 'Бегонии', 'Декоративно-лиственные (Рекс)');
-  check('Фикус Бенджамина Кинки', 'Фикусы', 'Фикусы Бенджамина');
-  check('Фикус Эластика Робуста', 'Фикусы', 'Каучуконосные (Эластика)');
-  check('Алоказия Зебрина', 'Ароидные', 'Алоказии');
-  check('Традесканция Зебрина', 'Другие растения', 'Традесканции');
-  check('Лейка', 'Расходники', null);
-  check('Неизвестное растение', 'Другие растения', null);
   assert.ok(
     scoreNames('Фикус шревериана', 'Фикус Эластика Шривериана (Elastica Shivereana)') >= 0.66
   );
@@ -43,7 +32,7 @@ async function main() {
   const aroid = await sqlOne(`SELECT id FROM categories WHERE name = 'Ароидные'`);
   const supplies = await sqlOne(`SELECT id FROM categories WHERE name = 'Расходники'`);
   const legacy = await sqlOne(
-    `INSERT INTO products (name, category_id) VALUES ('Монстера Альба Вариегата (Albo Variegata)', $1) RETURNING id`,
+    `INSERT INTO products (name, category_id) VALUES ('Монстера Делициоза Альба (Albo Variegata)', $1) RETURNING id`,
     [aroid.id]
   );
   const supply = await sqlOne(
@@ -76,7 +65,7 @@ async function main() {
   assert.equal(kept.user_id, '566523551');
   assert.equal(Boolean(kept.is_preset), false);
   assert.equal(Boolean(kept.shared), true);
-  assert.equal(kept.subgroup, 'Монстеры');
+  assert.equal(kept.subgroup, null);
   assert.ok(kept.preset_id);
   const preset = await sqlOne(`SELECT id, is_preset FROM products WHERE id = $1`, [kept.preset_id]);
   assert.equal(Boolean(preset.is_preset), true);
@@ -103,7 +92,7 @@ async function main() {
     group: 'Хойи',
   });
   assert.equal(created.status, 201);
-  assert.equal(created.item.subgroup, null);
+  assert.equal(created.item.subgroup, undefined);
   const again = await createPersonalItem({ userId: '111', name: 'Редкая хойя', group: 'Хойи' });
   assert.equal(again.status, 409);
   await createPersonalItem({ userId: '222', name: '  Редкая   хойя ', group: 'Хойи' });
@@ -130,8 +119,8 @@ async function main() {
 
   const found = await listItems({ userId: '111', search: 'birkin' });
   assert.ok(found.some((item) => item.name.includes('Биркин') && item.is_preset));
-  const byWords = await listItems({ userId: '111', search: 'фикус шри' });
-  assert.ok(byWords.some((item) => item.name.includes('Шривериана') && item.is_preset));
+  const byWords = await listItems({ userId: '111', search: 'шиверена' });
+  assert.ok(byWords.some((item) => item.name.includes('Шиверена') && item.is_preset));
   assert.equal(byWords.some((item) => item.name.includes('Барок')), false);
   const legacyVisible = await listItems({ userId: '222', search: 'Albo Variegata' });
   assert.equal(legacyVisible.some((item) => Number(item.id) === Number(legacy.id)), false);
@@ -146,7 +135,6 @@ async function main() {
   const approved = await approveCandidate(candidate.id, {
     name: 'Редкая хойя (Rare)',
     group: 'Хойи',
-    subgroup: 'Ампельные и мелколистные',
   });
   assert.equal(approved.ok, true);
   assert.equal(approved.removed_personal, 2);
@@ -155,7 +143,7 @@ async function main() {
     `SELECT id, is_preset, subgroup FROM products WHERE name = 'Редкая хойя (Rare)'`
   );
   assert.equal(Boolean(presetRare.is_preset), true);
-  assert.equal(presetRare.subgroup, 'Ампельные и мелколистные');
+  assert.equal(presetRare.subgroup, null);
   assert.equal(Number(approved.preset_id), Number(presetRare.id));
   const rareLeft = await sql(
     `SELECT id FROM products WHERE is_preset = false AND LOWER(name) LIKE '%редкая хойя%'`
@@ -182,8 +170,34 @@ async function main() {
   assert.equal(stranger.summary.revenue, 0);
   const everyone = await loadAnalytics('month', null);
   assert.equal(everyone.summary.revenue, 1500);
+  assert.equal(everyone.timezone, 'Europe/Moscow');
+  assert.equal(everyone.timezone_label, 'Сутки по Москве');
+  const late = new Date('2026-11-30T18:30:00Z');
+  const moscowMonth = monthBounds(late, 'Europe/Moscow');
+  assert.equal(moscowMonth.start, '2026-10-31T21:00:00.000Z');
+  assert.equal(moscowMonth.end, '2026-11-30T21:00:00.000Z');
+  const khabarovskMonth = monthBounds(late, 'Asia/Vladivostok');
+  assert.equal(khabarovskMonth.start, '2026-11-30T14:00:00.000Z');
+  assert.equal(khabarovskMonth.end, '2026-12-31T14:00:00.000Z');
+  assert.equal(await saveUserTimeZone('777', 'Mars/Base'), false);
+  assert.equal(await saveUserTimeZone('777', 'Asia/Vladivostok'), true);
+  const night = await sqlOne(
+    `INSERT INTO operations (type, product_id, quantity, amount, comment, date, user_id)
+     VALUES ('sale', $1, 1, 9, 'ночь', '2026-11-30T15:00:00.000Z', '777')
+     RETURNING id`,
+    [presetRare.id]
+  );
+  const farLedger = await loadAnalytics('all', '777', 'Asia/Vladivostok');
+  assert.equal(farLedger.summary.revenue, 9);
+  assert.deepEqual(farLedger.by_month.map((row) => row.month), ['2026-12']);
+  assert.equal(farLedger.by_weekday, undefined);
+  assert.equal(farLedger.by_subgroup, undefined);
+  assert.match(farLedger.timezone_label, /Владивосток|Asia\/Vladivostok/);
+  const nightAsMoscow = await loadAnalytics('all', '777', 'Europe/Moscow');
+  assert.deepEqual(nightAsMoscow.by_month.map((row) => row.month), ['2026-11']);
   assert.ok(report.dynamics.length >= 1);
-  assert.ok(report.by_subgroup.some((row) => row.subgroup === 'Монстеры' && row.quantity === 2));
+  assert.equal(report.by_subgroup, undefined);
+  assert.equal(report.by_weekday, undefined);
 
   assert.equal(isAdminUser({ auth: { type: 'telegram', userId: '296676631' } }), true);
   assert.equal(isAdminUser({ auth: { type: 'telegram', userId: '111' } }), false);
@@ -200,7 +214,7 @@ async function main() {
     'Фикусы',
     typo.item.id,
   ]);
-  await queueCatalogCandidate({ userId: '111', name: 'Фикус шривериана', group: 'Фикусы', subgroup: null });
+  await queueCatalogCandidate({ userId: '111', name: 'Фикус шривериана', group: 'Фикусы' });
   await retireReplacedCandidate('Фикус шревериана');
   const reviewNames = (await listPendingCandidates()).map((row) => row.display_name);
   assert.equal(reviewNames.includes('Фикус шревериана'), false);
@@ -214,6 +228,7 @@ async function main() {
     next();
   });
   app.use('/api/operations', createOperationsRouter());
+  app.post('/api/categories', createCategoryHandler);
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
   });
@@ -234,19 +249,56 @@ async function main() {
   const adminList = await fetch(`${base}/api/operations`, { headers: { 'x-user': '296676631' } });
   const adminBody = await adminList.json();
   assert.ok(adminBody.items.some((row) => Number(row.id) === Number(sale.id)));
-  assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Мама');
-  const blocked = await fetch(`${base}/api/operations/${sale.id}`, {
-    method: 'DELETE',
-    headers: { 'x-user': '296676631', 'x-ledger-view': 'all' },
+  assert.equal(adminBody.items.find((row) => Number(row.id) === Number(sale.id)).owner_name, 'Без имени');
+  assert.equal(adminBody.timezone, 'Europe/Moscow');
+  assert.equal(adminBody.timezone_label, 'Сутки по Москве');
+  const farList = await fetch(`${base}/api/operations`, {
+    headers: { 'x-user': '296676631', 'x-ledger-view': '777' },
   });
-  assert.equal(blocked.status, 403);
+  const farBody = await farList.json();
+  assert.equal(farBody.timezone, 'Asia/Vladivostok');
+  assert.ok(farBody.items.some((row) => Number(row.id) === Number(night.id)));
+  const edited = await fetch(`${base}/api/operations/${sale.id}`, {
+    method: 'PUT',
+    headers: {
+      'content-type': 'application/json',
+      'x-user': '296676631',
+      'x-ledger-view': 'all',
+    },
+    body: JSON.stringify({ amount: 111 }),
+  });
+  assert.equal(edited.status, 200);
+  const afterEdit = await sqlOne('SELECT user_id, amount FROM operations WHERE id = $1', [sale.id]);
+  assert.equal(String(afterEdit.user_id), '566523551');
+  assert.equal(Number(afterEdit.amount), 111);
   const spoof = await fetch(`${base}/api/operations`, {
     headers: { 'x-user': '222', 'x-ledger-view': 'all' },
   });
   const spoofBody = await spoof.json();
   assert.equal(spoofBody.items.some((row) => Number(row.id) === Number(sale.id)), false);
+  const deniedGroup = await fetch(`${base}/api/categories`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-user': '222' },
+    body: JSON.stringify({ name: 'Новая подгруппа' }),
+  });
+  assert.equal(deniedGroup.status, 403);
+  const allowedGroup = await fetch(`${base}/api/categories`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-user': '296676631' },
+    body: JSON.stringify({ name: 'Новая подгруппа' }),
+  });
+  assert.equal(allowedGroup.status, 201);
   server.close();
 
+  await sql('DELETE FROM operations WHERE id = $1', [night.id]);
+  const labeled = await sqlOne(
+    `SELECT COUNT(*)::int AS c FROM products WHERE COALESCE(btrim(subgroup), '') <> ''`
+  );
+  assert.equal(Number(labeled.c), 0);
+  const labeledCandidates = await sqlOne(
+    `SELECT COUNT(*)::int AS c FROM catalog_candidates WHERE COALESCE(btrim(detected_subgroup), '') <> ''`
+  );
+  assert.equal(Number(labeledCandidates.c), 0);
   const finalOps = await sqlOne('SELECT COUNT(*)::int AS c FROM operations');
   assert.equal(Number(finalOps.c), 4);
   console.log('catalog_ok', first.presetAfter, 'presets');

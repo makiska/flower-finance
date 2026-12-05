@@ -17,17 +17,19 @@ export function formatMoney(value) {
   }).format(n);
 }
 
-export function formatDate(value) {
+export function formatDate(value, timeZone) {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleString('ru-RU', {
+  const options = {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-  });
+  };
+  if (timeZone) options.timeZone = timeZone;
+  return d.toLocaleString('ru-RU', options);
 }
 
 export function showToast(message, ms = 2200) {

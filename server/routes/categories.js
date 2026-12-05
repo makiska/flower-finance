@@ -1,6 +1,13 @@
 const express = require('express');
 const { sql, sqlOne, ensureFixedCategories } = require('../db');
 const { FIXED_CATEGORY_NAMES } = require('../fixedCategories');
+const { isAdminUser } = require('../catalog');
+
+function rejectUnlessAdmin(req, res) {
+  if (isAdminUser(req)) return false;
+  res.status(403).json({ error: 'Группы может менять только администратор' });
+  return true;
+}
 
 function cleanName(value) {
   return String(value || '').trim().replace(/\s+/g, ' ');
@@ -8,6 +15,7 @@ function cleanName(value) {
 
 async function createCategoryHandler(req, res, next) {
   try {
+    if (rejectUnlessAdmin(req, res)) return;
     const name = cleanName(req.body?.name);
     if (!name) {
       return res.status(400).json({ error: 'Укажите название группы' });
@@ -37,6 +45,7 @@ async function createCategoryHandler(req, res, next) {
 
 async function updateCategoryHandler(req, res, next) {
   try {
+    if (rejectUnlessAdmin(req, res)) return;
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Некорректный id' });
