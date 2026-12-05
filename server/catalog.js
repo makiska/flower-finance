@@ -14,36 +14,6 @@ const PLANT_GROUPS = [
   'Другие растения',
 ];
 
-const SUBGROUP_RULES = [
-  { subgroup: 'Декоративно-лиственные (Рекс)', keys: ['бегония рекс', 'мэсона', 'бауэра', 'клеопатра', 'ферокс'] },
-  { subgroup: 'Тростниковые (Кейн)', keys: ['макулата', 'тамайя', 'кораллов', 'альбопикта', 'бенгоенсис', 'сноу кэппед'] },
-  { subgroup: 'Природные и террариумные', keys: ['амфиоксус', 'бипиннатифида', 'дреге'] },
-  { subgroup: 'Фикусы Бенджамина', keys: ['фикус бенджамина'] },
-  { subgroup: 'Каучуконосные (Эластика)', keys: ['фикус эластика'] },
-  { subgroup: 'Монстеры', keys: ['монстер'] },
-  { subgroup: 'Филодендроны', keys: ['филодендрон'] },
-  { subgroup: 'Алоказии', keys: ['алокази'] },
-  { subgroup: 'Антуриумы', keys: ['антуриум'] },
-  { subgroup: 'Сингониумы', keys: ['сингониум'] },
-  { subgroup: 'Эпипремнумы и сциндапсусы', keys: ['эпипремнум', 'сциндапсус'] },
-  { subgroup: 'Прочие ароидные', keys: ['замиокулькас', 'спатифиллум', 'аглаонема'] },
-  { subgroup: 'Нефролеписы', keys: ['нефролепис'] },
-  { subgroup: 'Адиантумы', keys: ['адиантум'] },
-  { subgroup: 'Асплениумы', keys: ['асплениум'] },
-  { subgroup: 'Калатеи', keys: ['калатея'] },
-  { subgroup: 'Маранты', keys: ['маранта'] },
-  { subgroup: 'Строманты и ктенанты', keys: ['строманта', 'ктенанте', 'ктенанта'] },
-  { subgroup: 'Эхеверии', keys: ['эхевери'] },
-  { subgroup: 'Хавортии', keys: ['хаворти'] },
-  { subgroup: 'Крассулы', keys: ['крассул'] },
-  { subgroup: 'Сансевиерии', keys: ['сансевиери'] },
-  { subgroup: 'Орхидеи', keys: ['фаленопсис', 'дендробиум', 'орхиде'] },
-  { subgroup: 'Фиалки (Сенполии)', keys: ['сенполи', 'фиалк'] },
-  { subgroup: 'Пеларгонии', keys: ['пеларгони', 'герань'] },
-  { subgroup: 'Пеперомии', keys: ['пепероми'] },
-  { subgroup: 'Традесканции', keys: ['традесканци'] },
-];
-
 function legacyOwnerId() {
   return (
     process.env.LEGACY_OWNER_TELEGRAM_ID?.trim() ||
@@ -72,16 +42,6 @@ function nameKey(value) {
   return normalizeName(value)
     .replace(/\([^)]*\)/g, '')
     .replace(/\s+/g, '');
-}
-
-function detectSubgroup(name, group) {
-  if (String(group || '').trim() === 'Расходники') return null;
-  const haystack = normalizeName(name);
-  if (!haystack) return null;
-  for (const rule of SUBGROUP_RULES) {
-    if (rule.keys.some((key) => haystack.includes(key))) return rule.subgroup;
-  }
-  return null;
 }
 
 function parseUsers(value) {
@@ -120,21 +80,11 @@ async function countProducts(whereSql = '', params = []) {
   return Number(row?.c) || 0;
 }
 
-async function fillSubgroups() {
-  const rows = await sql(
-    `SELECT p.id, p.name, c.name AS group_name
-     FROM products p
-     JOIN categories c ON c.id = p.category_id
-     WHERE p.is_preset = false AND (p.subgroup IS NULL OR p.subgroup = '')`
+async function clearSubgroups() {
+  await sql(`UPDATE products SET subgroup = NULL WHERE COALESCE(btrim(subgroup), '') <> ''`);
+  await sql(
+    `UPDATE catalog_candidates SET detected_subgroup = NULL WHERE COALESCE(btrim(detected_subgroup), '') <> ''`
   );
-  let filled = 0;
-  for (const row of rows) {
-    const subgroup = detectSubgroup(row.name, row.group_name);
-    if (!subgroup) continue;
-    await sql('UPDATE products SET subgroup = $1 WHERE id = $2', [subgroup, row.id]);
-    filled += 1;
-  }
-  return filled;
 }
 
 async function linkPresetIds() {
@@ -178,7 +128,6 @@ async function seedPresetPlants() {
   for (const plant of presets) {
     const name = cleanName(plant.name);
     const group = cleanName(plant.group);
-    const subgroup = cleanName(plant.subgroup) || detectSubgroup(name, group);
     if (!name || !group) continue;
     const category = categoryByName.get(group.toLowerCase());
     if (!category) throw new Error(`В справочнике неизвестная группа: ${group}`);
@@ -186,8 +135,8 @@ async function seedPresetPlants() {
     if (have.has(key)) continue;
     await sql(
       `INSERT INTO products (name, category_id, subgroup, user_id, is_preset, shared)
-       VALUES ($1, $2, $3, NULL, true, false)`,
-      [name, category.id, subgroup || null]
+       VALUES ($1, $2, NULL, NULL, true, false)`,
+      [name, category.id]
     );
     have.add(key);
     inserted += 1;
@@ -250,7 +199,7 @@ async function migrateExistingCatalog() {
   const claimedLedger = await claimLegacyLedger(ownerId);
   const { ensureAppUsers } = require('./ledger');
   await ensureAppUsers();
-  await fillSubgroups();
+  await clearSubgroups();
   const seed = await seedPresetPlants();
   await runOnce('absorb-promoted-copies-v1', absorbPromotedCopies);
   await linkPresetIds();
@@ -421,7 +370,6 @@ function rankSimilar(name, presets, limit = 3) {
       id: Number(row.id),
       name: row.name,
       group: row.group_name,
-      subgroup: row.subgroup || null,
       score: Number(scoreNames(name, row.name).toFixed(2)),
     }))
     .filter((row) => row.score >= 0.45)
@@ -456,7 +404,6 @@ const ITEM_SELECT = `
     p.name,
     p.category_id,
     p.created_at,
-    p.subgroup,
     p.user_id,
     p.is_preset,
     p.preset_id,
@@ -474,7 +421,6 @@ function presentItem(row) {
     group: row.category_name,
     category_id: Number(row.category_id),
     category_name: row.category_name,
-    subgroup: row.subgroup || null,
     is_preset: Boolean(row.is_preset),
     preset_id: row.preset_id == null ? null : Number(row.preset_id),
     shared: Boolean(row.shared),
@@ -550,7 +496,7 @@ async function presetExists(normalized) {
   return rows.some((row) => normalizeName(row.name) === normalized);
 }
 
-async function registerCandidate(query, queryOne, { userId, name, group, subgroup }) {
+async function registerCandidate(query, queryOne, { userId, name, group }) {
   const normalized = normalizeName(name);
   if (!normalized || !userId) return;
   if (await presetExists(normalized)) return;
@@ -563,7 +509,7 @@ async function registerCandidate(query, queryOne, { userId, name, group, subgrou
       `INSERT INTO catalog_candidates
         (normalized_name, display_name, group_name, detected_subgroup, users_count, created_by_users, status)
        VALUES ($1, $2, $3, $4, 1, $5, 'pending')`,
-      [normalized, name, group, subgroup, JSON.stringify([String(userId)])]
+      [normalized, name, group, null, JSON.stringify([String(userId)])]
     );
     return;
   }
@@ -610,20 +556,18 @@ async function createPersonalItem({ userId, name, group, categoryId }) {
     return { error: 'Такая позиция уже есть в этой группе', status: 409, item: await selectItem(duplicate.id, userId) };
   }
 
-  const subgroup = detectSubgroup(clean, resolvedGroup);
   const { withTransaction } = require('./db');
   const inserted = await withTransaction(async (query, queryOne) => {
     const row = await queryOne(
       `INSERT INTO products (name, category_id, subgroup, user_id, is_preset, shared)
-       VALUES ($1, $2, $3, $4, false, false)
+       VALUES ($1, $2, NULL, $3, false, false)
        RETURNING id`,
-      [clean, category.id, subgroup, String(userId)]
+      [clean, category.id, String(userId)]
     );
     await registerCandidate(query, queryOne, {
       userId,
       name: clean,
       group: resolvedGroup,
-      subgroup,
     });
     return row;
   });
@@ -670,7 +614,7 @@ async function absorbPromotedCopies() {
 
 async function loadPresetRows() {
   return sql(
-    `SELECT p.id, p.name, p.subgroup, c.name AS group_name
+    `SELECT p.id, p.name, c.name AS group_name
      FROM products p
      JOIN categories c ON c.id = p.category_id
      WHERE p.is_preset = true`
@@ -679,7 +623,7 @@ async function loadPresetRows() {
 
 async function listPendingCandidates() {
   const rows = await sql(
-    `SELECT id, normalized_name, display_name, group_name, detected_subgroup, users_count, status, created_at
+    `SELECT id, normalized_name, display_name, group_name, users_count, status, created_at
      FROM catalog_candidates
      WHERE status = 'pending'
      ORDER BY users_count DESC, id ASC`
@@ -690,7 +634,6 @@ async function listPendingCandidates() {
     normalized_name: row.normalized_name,
     display_name: row.display_name,
     group: row.group_name,
-    subgroup: row.detected_subgroup || null,
     users_count: Number(row.users_count) || 0,
     status: row.status,
     created_at: row.created_at,
@@ -698,8 +641,8 @@ async function listPendingCandidates() {
   }));
 }
 
-async function queueCatalogCandidate({ userId, name, group, subgroup }) {
-  await registerCandidate(sql, sqlOne, { userId, name, group, subgroup });
+async function queueCatalogCandidate({ userId, name, group }) {
+  await registerCandidate(sql, sqlOne, { userId, name, group });
 }
 
 async function retireReplacedCandidate(oldName) {
@@ -713,7 +656,7 @@ async function retireReplacedCandidate(oldName) {
   );
 }
 
-async function approveCandidate(id, { name, group, subgroup, presetId }) {
+async function approveCandidate(id, { name, group, presetId }) {
   const candidate = await sqlOne('SELECT * FROM catalog_candidates WHERE id = $1', [id]);
   if (!candidate) return { error: 'Кандидат не найден', status: 404 };
   if (candidate.status === 'approved') return { error: 'Позиция уже опубликована', status: 409 };
@@ -722,8 +665,6 @@ async function approveCandidate(id, { name, group, subgroup, presetId }) {
   const useExisting = Number.isInteger(requestedPresetId) && requestedPresetId > 0;
   let clean = cleanName(name || candidate.display_name);
   let resolvedGroup = cleanName(group || candidate.group_name);
-  let resolvedSubgroup =
-    cleanName(subgroup || candidate.detected_subgroup || '') || detectSubgroup(clean, resolvedGroup);
   if (!clean) return { error: 'Укажите название', status: 400 };
   if (!resolvedGroup) return { error: 'Укажите группу', status: 400 };
   await ensureFixedCategories();
@@ -734,7 +675,7 @@ async function approveCandidate(id, { name, group, subgroup, presetId }) {
       let preset = null;
       if (useExisting) {
         preset = await queryOne(
-          `SELECT p.id, p.name, c.name AS group_name, p.subgroup
+          `SELECT p.id, p.name, c.name AS group_name
            FROM products p
            JOIN categories c ON c.id = p.category_id
            WHERE p.id = $1 AND p.is_preset = true`,
@@ -743,7 +684,6 @@ async function approveCandidate(id, { name, group, subgroup, presetId }) {
         if (!preset) return { error: 'Позиция общего каталога не найдена', status: 404 };
         clean = preset.name;
         resolvedGroup = preset.group_name;
-        resolvedSubgroup = preset.subgroup || null;
       } else {
         const category = await queryOne('SELECT id, name FROM categories WHERE LOWER(name) = LOWER($1)', [
           resolvedGroup,
@@ -758,9 +698,9 @@ async function approveCandidate(id, { name, group, subgroup, presetId }) {
         if (!preset) {
           preset = await queryOne(
             `INSERT INTO products (name, category_id, subgroup, user_id, is_preset, shared)
-             VALUES ($1, $2, $3, NULL, true, false)
+             VALUES ($1, $2, NULL, NULL, true, false)
              RETURNING id, name`,
-            [clean, category.id, resolvedSubgroup || null]
+            [clean, category.id]
           );
         }
       }
@@ -797,7 +737,6 @@ async function rejectCandidate(id) {
 
 module.exports = {
   PLANT_GROUPS,
-  detectSubgroup,
   normalizeName,
   nameKey,
   legacyOwnerId,

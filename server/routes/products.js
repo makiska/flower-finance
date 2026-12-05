@@ -3,7 +3,6 @@ const { sql, sqlOne, ensureFixedCategories } = require('../db');
 const {
   listItems,
   createPersonalItem,
-  detectSubgroup,
   normalizeName,
   queueCatalogCandidate,
   retireReplacedCandidate,
@@ -16,7 +15,6 @@ const PRODUCT_SELECT = `
     p.name,
     p.category_id,
     p.created_at,
-    p.subgroup,
     p.user_id,
     p.is_preset,
     p.preset_id,
@@ -139,17 +137,15 @@ async function updateProductHandler(req, res, next) {
     }
 
     const category = await sqlOne('SELECT name FROM categories WHERE id = $1', [resolved.categoryId]);
-    const detected = detectSubgroup(name, category?.name);
     await sql(
-      'UPDATE products SET name = $1, category_id = $2, subgroup = $3 WHERE id = $4',
-      [name, resolved.categoryId, detected || current.subgroup || null, id]
+      'UPDATE products SET name = $1, category_id = $2, subgroup = NULL WHERE id = $3',
+      [name, resolved.categoryId, id]
     );
     if (normalizeName(name) !== normalizeName(current.name)) {
       await queueCatalogCandidate({
         userId: req.auth?.userId,
         name,
         group: category?.name,
-        subgroup: detected || current.subgroup || null,
       });
       await retireReplacedCandidate(current.name);
     }

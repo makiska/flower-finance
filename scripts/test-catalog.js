@@ -7,7 +7,6 @@ process.env.SHOP_USER_TELEGRAM_ID = '566523551';
 const assert = require('node:assert/strict');
 const { sql, sqlOne, initDb } = require('../server/db');
 const {
-  detectSubgroup,
   scoreNames,
   createPersonalItem,
   listItems,
@@ -23,21 +22,7 @@ const { saveUserTimeZone } = require('../server/ledger');
 const { createOperationsRouter } = require('../server/routes/operations');
 const { createCategoryHandler } = require('../server/routes/categories');
 
-function check(name, value, subgroup) {
-  assert.equal(detectSubgroup(name, value), subgroup, `${name} -> ${subgroup}`);
-}
-
 async function main() {
-  check('Монстера Альба', 'Ароидные', 'Монстеры');
-  check('Филодендрон ред', 'Ароидные', 'Филодендроны');
-  check('Бегония Макулата', 'Бегонии', 'Тростниковые (Кейн)');
-  check('Бегония Рекс Эскарго', 'Бегонии', 'Декоративно-лиственные (Рекс)');
-  check('Фикус Бенджамина Кинки', 'Фикусы', 'Фикусы Бенджамина');
-  check('Фикус Эластика Робуста', 'Фикусы', 'Каучуконосные (Эластика)');
-  check('Алоказия Зебрина', 'Ароидные', 'Алоказии');
-  check('Традесканция Зебрина', 'Другие растения', 'Традесканции');
-  check('Лейка', 'Расходники', null);
-  check('Неизвестное растение', 'Другие растения', null);
   assert.ok(
     scoreNames('Фикус шревериана', 'Фикус Эластика Шривериана (Elastica Shivereana)') >= 0.66
   );
@@ -80,7 +65,7 @@ async function main() {
   assert.equal(kept.user_id, '566523551');
   assert.equal(Boolean(kept.is_preset), false);
   assert.equal(Boolean(kept.shared), true);
-  assert.equal(kept.subgroup, 'Монстеры');
+  assert.equal(kept.subgroup, null);
   assert.ok(kept.preset_id);
   const preset = await sqlOne(`SELECT id, is_preset FROM products WHERE id = $1`, [kept.preset_id]);
   assert.equal(Boolean(preset.is_preset), true);
@@ -107,7 +92,7 @@ async function main() {
     group: 'Хойи',
   });
   assert.equal(created.status, 201);
-  assert.equal(created.item.subgroup, null);
+  assert.equal(created.item.subgroup, undefined);
   const again = await createPersonalItem({ userId: '111', name: 'Редкая хойя', group: 'Хойи' });
   assert.equal(again.status, 409);
   await createPersonalItem({ userId: '222', name: '  Редкая   хойя ', group: 'Хойи' });
@@ -150,7 +135,6 @@ async function main() {
   const approved = await approveCandidate(candidate.id, {
     name: 'Редкая хойя (Rare)',
     group: 'Хойи',
-    subgroup: 'Ампельные и мелколистные',
   });
   assert.equal(approved.ok, true);
   assert.equal(approved.removed_personal, 2);
@@ -159,7 +143,7 @@ async function main() {
     `SELECT id, is_preset, subgroup FROM products WHERE name = 'Редкая хойя (Rare)'`
   );
   assert.equal(Boolean(presetRare.is_preset), true);
-  assert.equal(presetRare.subgroup, 'Ампельные и мелколистные');
+  assert.equal(presetRare.subgroup, null);
   assert.equal(Number(approved.preset_id), Number(presetRare.id));
   const rareLeft = await sql(
     `SELECT id FROM products WHERE is_preset = false AND LOWER(name) LIKE '%редкая хойя%'`
@@ -206,13 +190,14 @@ async function main() {
   const farLedger = await loadAnalytics('all', '777', 'Asia/Vladivostok');
   assert.equal(farLedger.summary.revenue, 9);
   assert.deepEqual(farLedger.by_month.map((row) => row.month), ['2026-12']);
-  assert.equal(farLedger.by_weekday.find((row) => row.weekday === 2).revenue, 9);
+  assert.equal(farLedger.by_weekday, undefined);
+  assert.equal(farLedger.by_subgroup, undefined);
   assert.match(farLedger.timezone_label, /Владивосток|Asia\/Vladivostok/);
   const nightAsMoscow = await loadAnalytics('all', '777', 'Europe/Moscow');
   assert.deepEqual(nightAsMoscow.by_month.map((row) => row.month), ['2026-11']);
-  assert.equal(nightAsMoscow.by_weekday.find((row) => row.weekday === 1).revenue, 9);
   assert.ok(report.dynamics.length >= 1);
-  assert.ok(report.by_subgroup.some((row) => row.subgroup === 'Монстеры' && row.quantity === 2));
+  assert.equal(report.by_subgroup, undefined);
+  assert.equal(report.by_weekday, undefined);
 
   assert.equal(isAdminUser({ auth: { type: 'telegram', userId: '296676631' } }), true);
   assert.equal(isAdminUser({ auth: { type: 'telegram', userId: '111' } }), false);
@@ -229,7 +214,7 @@ async function main() {
     'Фикусы',
     typo.item.id,
   ]);
-  await queueCatalogCandidate({ userId: '111', name: 'Фикус шривериана', group: 'Фикусы', subgroup: null });
+  await queueCatalogCandidate({ userId: '111', name: 'Фикус шривериана', group: 'Фикусы' });
   await retireReplacedCandidate('Фикус шревериана');
   const reviewNames = (await listPendingCandidates()).map((row) => row.display_name);
   assert.equal(reviewNames.includes('Фикус шревериана'), false);
@@ -306,6 +291,14 @@ async function main() {
   server.close();
 
   await sql('DELETE FROM operations WHERE id = $1', [night.id]);
+  const labeled = await sqlOne(
+    `SELECT COUNT(*)::int AS c FROM products WHERE COALESCE(btrim(subgroup), '') <> ''`
+  );
+  assert.equal(Number(labeled.c), 0);
+  const labeledCandidates = await sqlOne(
+    `SELECT COUNT(*)::int AS c FROM catalog_candidates WHERE COALESCE(btrim(detected_subgroup), '') <> ''`
+  );
+  assert.equal(Number(labeledCandidates.c), 0);
   const finalOps = await sqlOne('SELECT COUNT(*)::int AS c FROM operations');
   assert.equal(Number(finalOps.c), 4);
   console.log('catalog_ok', first.presetAfter, 'presets');

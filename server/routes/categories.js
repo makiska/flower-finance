@@ -5,7 +5,7 @@ const { isAdminUser } = require('../catalog');
 
 function rejectUnlessAdmin(req, res) {
   if (isAdminUser(req)) return false;
-  res.status(403).json({ error: 'Группы и подгруппы может менять только администратор' });
+  res.status(403).json({ error: 'Группы может менять только администратор' });
   return true;
 }
 
