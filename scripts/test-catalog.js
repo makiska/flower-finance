@@ -55,6 +55,8 @@ async function main() {
   assert.equal(first.orphans, 0);
   assert.equal(first.personalBefore, 2);
   assert.ok(first.presetAfter > 200);
+  const listed = await listItems({ userId: '566523551' });
+  assert.ok(listed.length > 1000);
   assert.equal(first.totalAfter, first.personalAfter + first.presetAfter);
 
   const kept = await sqlOne(

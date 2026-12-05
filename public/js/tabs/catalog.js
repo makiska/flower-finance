@@ -59,55 +59,75 @@ export async function renderCatalog(root, ctx) {
     }
   }
 
-  function renderProductRows(list, editable) {
-    if (!list.length) {
-      return `<p class="py-3 text-sm text-soil-700/60">${
-        editable ? 'Своих позиций по этому фильтру нет' : 'В справочнике ничего не найдено'
-      }</p>`;
-    }
+  const RESULT_CAP = 40;
+
+  function byUse(a, b) {
+    const ops = (Number(b.operation_count) || 0) - (Number(a.operation_count) || 0);
+    if (ops) return ops;
+    return String(a.name).localeCompare(String(b.name), 'ru');
+  }
+
+  function renderProductRows(list, readOnly) {
     return list
-      .map(
-        (product) => `
+      .map((product) => {
+        const own = !product.is_preset;
+        return `
         <div class="list-item">
           <div class="min-w-0 flex-1">
             <div class="item-title">${escapeHtml(product.name)}</div>
             <div class="text-xs text-soil-700/60">
               ${escapeHtml(itemBadge(product))}
-              · ${Number(product.operation_count) || 0} опер.
+              · ${Number(product.operation_count) || 0} опер.${own ? ' · своя' : ''}
             </div>
           </div>
           ${
-            editable
+            own && !readOnly
               ? `<button type="button" class="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" data-edit="${product.id}">Изменить</button>`
               : ''
           }
-        </div>`
-      )
+        </div>`;
+      })
       .join('');
   }
 
   function paint() {
     const categories = orderedCategories();
     const products = visibleProducts();
-    const mine = products.filter((product) => !product.is_preset);
-    const presets = products.filter((product) => product.is_preset);
+    const query = state.search.trim();
     const readOnly = Boolean(ctx?.ledger?.readOnly);
     const canManageGroups = Boolean(ctx?.isAdmin) && !readOnly;
+    const used = products.filter((product) => Number(product.operation_count) > 0 || !product.is_preset);
+    let list;
+    let note = '';
+    if (!query) {
+      list = used.slice().sort(byUse);
+      if (state.categoryId) {
+        note = products.length
+          ? `В группе ${products.length}. ${list.length ? 'Ниже те, с которыми уже работали.' : 'Введите название.'}`
+          : 'В этой группе пока пусто.';
+      } else if (list.length) {
+        note = 'Растения, по которым уже есть операции. Остальные найдутся по названию.';
+      } else {
+        note = 'Найдите растение по названию.';
+      }
+    } else {
+      list = products.slice().sort(byUse);
+      if (!list.length) note = 'Такого названия нет.';
+    }
+    const shown = list.slice(0, RESULT_CAP);
+    const hidden = list.length - shown.length;
     root.innerHTML = `
       <section class="tight">
         <div class="card-soft tight">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-sm text-soil-700/60">мои ${mine.length} · справочник ${presets.length}</span>
-            ${
-              canManageGroups
-                ? `<div class="flex gap-2">
+          ${
+            canManageGroups
+              ? `<div class="flex justify-end gap-2">
               <button type="button" id="new-group" class="btn-secondary btn-compact">Новая группа</button>
               <button type="button" id="edit-groups" class="btn-secondary btn-compact">Группы</button>
             </div>`
-                : ''
-            }
-          </div>
-          <input class="field field-compact" id="catalog-search" type="search" placeholder="Название…" value="${escapeHtml(state.search)}" />
+              : ''
+          }
+          <input class="field field-compact" id="catalog-search" type="search" placeholder="Название растения…" value="${escapeHtml(state.search)}" enterkeyhint="search" />
           <div class="chip-scroll" id="catalog-filters">
             <button type="button" class="chip chip-compact ${state.categoryId === '' ? 'active' : ''}" data-category-id="">Все</button>
             ${categories
@@ -119,17 +139,20 @@ export async function renderCatalog(root, ctx) {
               )
               .join('')}
           </div>
-          ${readOnly ? '' : '<button type="button" id="new-product" class="btn-primary btn-compact w-full">Новая позиция</button>'}
         </div>
         <div class="card-soft">
-          <h2 class="catalog-section-title">Мои позиции</h2>
-          <p class="catalog-note">Ваши названия. История и отчёты показывают именно их. Эти строки можно изменить.</p>
-          ${renderProductRows(mine, !readOnly)}
-        </div>
-        <div class="card-soft catalog-shared">
-          <h2 class="catalog-section-title">Общий каталог</h2>
-          <p class="catalog-note">Готовый справочник для продажи и закупки. Эти названия не редактируются и не подменяют уже записанные операции.</p>
-          ${renderProductRows(presets, false)}
+          ${note ? `<p class="catalog-note">${escapeHtml(note)}</p>` : ''}
+          ${renderProductRows(shown, readOnly)}
+          ${
+            hidden > 0
+              ? `<p class="catalog-note">Показаны первые ${RESULT_CAP}. Уточните название, чтобы увидеть остальные ${hidden}.</p>`
+              : ''
+          }
+          ${
+            !readOnly && query && !list.length
+              ? `<button type="button" id="new-product" class="btn-primary btn-compact mt-2 w-full">Добавить «${escapeHtml(query)}»</button>`
+              : ''
+          }
         </div>
       </section>
     `;
@@ -157,7 +180,7 @@ export async function renderCatalog(root, ctx) {
     const newProduct = root.querySelector('#new-product');
     const newGroup = root.querySelector('#new-group');
     const editGroups = root.querySelector('#edit-groups');
-    if (newProduct) newProduct.onclick = () => openProductForm(null);
+    if (newProduct) newProduct.onclick = () => openProductForm(null, query);
     if (newGroup) newGroup.onclick = () => openGroupForm(null);
     if (editGroups) editGroups.onclick = () => openGroupsSheet();
     root.querySelectorAll('[data-edit]').forEach((btn) => {
@@ -177,7 +200,7 @@ export async function renderCatalog(root, ctx) {
       .join('');
   }
 
-  function openProductForm(product) {
+  function openProductForm(product, initialName = '') {
     const categories = orderedCategories();
     let selectedId = product
       ? product.category_id
@@ -190,7 +213,7 @@ export async function renderCatalog(root, ctx) {
       <form id="product-form" class="space-y-3">
         <label class="block">
           <span class="mb-1 block text-sm font-medium">Название</span>
-          <input class="field" name="name" type="text" maxlength="120" required value="${escapeHtml(product?.name || '')}" />
+          <input class="field" name="name" type="text" maxlength="120" required value="${escapeHtml(product?.name || initialName)}" />
         </label>
         <div>
           <div class="mb-2 text-sm font-medium">Группа</div>

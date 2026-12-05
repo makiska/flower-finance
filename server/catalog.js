@@ -542,7 +542,7 @@ async function listItems({ userId, search = '', presetsOnly = false }) {
     `${ITEM_SELECT}
      WHERE ${where.join(' AND ')}
      ORDER BY c.name, p.name
-     LIMIT 1000`,
+     LIMIT 5000`,
     params
   );
   let items = preferItems(rows, userId).map(presentItem);
