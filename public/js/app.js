@@ -99,6 +99,12 @@ function renderLedgerSwitch(users, selfId) {
 async function boot() {
   initTelegram();
   try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) await api.setTimezone(zone);
+  } catch {
+    /* Остаётся город, сохранённый раньше. */
+  }
+  try {
     const me = await api.getMe();
     ctx.isAdmin = Boolean(me?.isAdmin);
     if (me?.isAdmin) {

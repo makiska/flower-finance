@@ -4,9 +4,11 @@ import { FIXED_GROUPS } from '../groups.js';
 
 export async function renderProfile(root) {
   let isAdmin = false;
+  let place = 'Москва';
   try {
     const me = await api.getMe();
     isAdmin = Boolean(me?.isAdmin);
+    if (me?.place) place = me.place;
   } catch {
     isAdmin = false;
   }
@@ -26,6 +28,12 @@ export async function renderProfile(root) {
       <div class="card-soft space-y-1">
         <h2 class="text-lg font-semibold">Аккаунт</h2>
         <p class="text-sm text-soil-700/80">Это ваш учёт. Операции и свои позиции видны только вам. Справочник растений общий.</p>
+        <p class="text-sm text-soil-700/80">Дни и месяцы в вашей тетради считаются по городу «${escapeHtml(place)}».</p>
+        ${
+          isAdmin
+            ? '<p class="text-sm text-soil-700/80">Общий график всех пользователей считается по Москве.</p>'
+            : ''
+        }
       </div>
 
       ${
