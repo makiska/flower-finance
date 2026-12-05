@@ -144,6 +144,75 @@ async function seedPresetPlants() {
   return { total: presets.length, inserted };
 }
 
+async function unifyCatalogNames() {
+  const file = path.join(__dirname, 'data', 'catalog-renames.json');
+  const rules = JSON.parse(await readFile(file, 'utf8'));
+  const categories = await sql('SELECT id, name FROM categories');
+  const categoryByName = new Map(categories.map((row) => [String(row.name).toLowerCase(), row]));
+
+  async function moveProduct(sourceId, targetId) {
+    if (Number(sourceId) === Number(targetId)) return;
+    await sql('UPDATE operations SET product_id = $1 WHERE product_id = $2', [targetId, sourceId]);
+    await sql('UPDATE products SET preset_id = $1 WHERE preset_id = $2', [targetId, sourceId]);
+    await sql('DELETE FROM products WHERE id = $1', [sourceId]);
+  }
+
+  for (const rule of rules) {
+    if (rule.absorb) {
+      const preset = await sqlOne(
+        `SELECT id FROM products WHERE is_preset = true AND LOWER(name) = LOWER($1) ORDER BY id LIMIT 1`,
+        [rule.absorb]
+      );
+      if (!preset) continue;
+      const copies = await sql(
+        `SELECT id FROM products WHERE is_preset = false AND LOWER(name) = LOWER($1)`,
+        [rule.absorb]
+      );
+      for (const copy of copies) await moveProduct(copy.id, preset.id);
+      continue;
+    }
+
+    if (rule.drop) {
+      const rows = await sql(
+        `SELECT id FROM products WHERE is_preset = true AND LOWER(name) = LOWER($1)`,
+        [rule.from]
+      );
+      for (const row of rows) {
+        const ops = await sqlOne('SELECT COUNT(*)::int AS c FROM operations WHERE product_id = $1', [row.id]);
+        if (Number(ops?.c)) {
+          throw new Error(`Нельзя убрать «${rule.from}»: на ней есть операции`);
+        }
+        await sql('DELETE FROM products WHERE id = $1', [row.id]);
+      }
+      continue;
+    }
+
+    const category = categoryByName.get(String(rule.group || '').toLowerCase());
+    if (!category) throw new Error(`В переименовании неизвестная группа: ${rule.group}`);
+    const sources = await sql(
+      `SELECT id FROM products WHERE is_preset = true AND LOWER(name) = LOWER($1) AND LOWER(name) <> LOWER($2)`,
+      [rule.from, rule.to]
+    );
+    if (!sources.length) continue;
+    let target = await sqlOne(
+      `SELECT id FROM products
+       WHERE is_preset = true AND LOWER(name) = LOWER($1) AND category_id = $2
+       ORDER BY id LIMIT 1`,
+      [rule.to, category.id]
+    );
+    if (!target) {
+      await sql('UPDATE products SET name = $1, category_id = $2, subgroup = NULL WHERE id = $3', [
+        rule.to,
+        category.id,
+        sources[0].id,
+      ]);
+      target = { id: sources[0].id };
+      sources.shift();
+    }
+    for (const source of sources) await moveProduct(source.id, target.id);
+  }
+}
+
 async function runOnce(name, work) {
   await sql(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -201,6 +270,7 @@ async function migrateExistingCatalog() {
   await ensureAppUsers();
   await clearSubgroups();
   const seed = await seedPresetPlants();
+  await unifyCatalogNames();
   await runOnce('absorb-promoted-copies-v1', absorbPromotedCopies);
   await linkPresetIds();
 
@@ -245,7 +315,7 @@ async function migrateExistingCatalog() {
 const PROMOTED_NAMES = [
   'Антуриум Балао (Balaoanum)',
   'Сингониум Эрроу (Arrow)',
-  'Сциндапсус Пиктус Платинум (Platinum)',
+  'Сциндапсус Пиктус Платинум (Pictus Platinum)',
   'Эпипремнум Ауреум Елисейские поля (Champs-Élysées)',
   'Бегония Гландулоза (Glandulosa)',
   'Бегония Лирик (Lyric)',
@@ -261,8 +331,8 @@ const PROMOTED_NAMES = [
   'Эписция Пикассо (Picasso)',
   'Нефролепис Экзальтата Сахарная Вата (Cotton Candy)',
   'Распылитель',
-  'Фикус Бенджамина Вианди Вариегатный (Wiandi Variegata)',
-  'Фикус Треугольный Вариегатный (Triangularis Variegata)',
+  'Фикус Вианди Вариегата (Wiandi Variegata)',
+  'Фикус Триангулярис Вариегата (Triangularis Variegata)',
   'Фикус Эластика Еллоу Голд (Yellow Gold)',
   'Хойя Диверсифолия Махарани (Maharani)',
   'Хойя Лакуноза Сноу Леопард (Snow Leopard)',
@@ -472,7 +542,7 @@ async function listItems({ userId, search = '', presetsOnly = false }) {
     `${ITEM_SELECT}
      WHERE ${where.join(' AND ')}
      ORDER BY c.name, p.name
-     LIMIT 1000`,
+     LIMIT 5000`,
     params
   );
   let items = preferItems(rows, userId).map(presentItem);
