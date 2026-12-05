@@ -170,16 +170,8 @@ body {
 
 .chip-scroll {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.chip-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 .catalog-section-title {
