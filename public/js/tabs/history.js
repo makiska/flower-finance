@@ -39,7 +39,6 @@ export async function renderHistory(root, ctx) {
               <button type="button" data-type="purchase" class="chip chip-compact ${state.type === 'purchase' ? 'active' : ''}">Закупки</button>
               <button type="button" data-type="expense" class="chip chip-compact ${state.type === 'expense' ? 'active' : ''}">Расходники</button>
             </div>
-            <p class="text-xs text-soil-700/50">${escapeHtml(data.timezone_label || 'Сутки по Москве')}</p>
           </div>
           <div class="card-soft">
             <p class="mb-2 text-sm text-soil-700/60">Найдено: ${data.total}</p>

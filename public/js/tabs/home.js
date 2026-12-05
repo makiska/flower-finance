@@ -17,7 +17,6 @@ export async function renderHome(root, ctx) {
       <section class="grid grid-cols-1 gap-2">
         <div class="card-soft">
           <p class="mb-2 text-sm font-medium text-soil-700/70">Свод за текущий месяц</p>
-          <p class="mb-2 text-xs text-soil-700/50">${escapeHtml(analytics.timezone_label || 'Сутки по Москве')}</p>
           <div class="grid grid-cols-3 gap-2 text-center">
             <div>
               <div class="text-xs text-soil-700/60">Выручка</div>
