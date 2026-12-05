@@ -101,14 +101,12 @@ export async function renderCatalog(root, ctx) {
     let note = '';
     if (!query) {
       list = used.slice().sort(byUse);
-      if (state.categoryId) {
-        note = products.length
-          ? `В группе ${products.length}. ${list.length ? 'Ниже те, с которыми уже работали.' : 'Введите название.'}`
-          : 'В этой группе пока пусто.';
-      } else if (list.length) {
-        note = 'Растения, по которым уже есть операции. Остальные найдутся по названию.';
-      } else {
-        note = 'Найдите растение по названию.';
+      if (!list.length) {
+        note = state.categoryId
+          ? products.length
+            ? 'Введите название.'
+            : 'В этой группе пока пусто.'
+          : 'Найдите растение по названию.';
       }
     } else {
       list = products.slice().sort(byUse);
@@ -219,11 +217,6 @@ export async function renderCatalog(root, ctx) {
           <div class="mb-2 text-sm font-medium">Группа</div>
           <div id="product-groups" class="group-chips">${groupChips(selectedId)}</div>
         </div>
-        <p class="text-sm text-soil-700/70">${
-          product
-            ? 'Название и группа обновятся в уже созданных операциях и отчётах. Сами операции останутся на этой позиции.'
-            : 'Позиция сразу появится в продаже, закупке, истории и отчётах.'
-        }</p>
         <button type="submit" class="btn-primary w-full">${product ? 'Сохранить' : 'Создать'}</button>
       </form>
     `);
@@ -284,11 +277,6 @@ export async function renderCatalog(root, ctx) {
           <span class="mb-1 block text-sm font-medium">Название</span>
           <input class="field" name="name" type="text" maxlength="40" required value="${escapeHtml(category?.name || '')}" />
         </label>
-        <p class="text-sm text-soil-700/70">${
-          category
-            ? 'Новое название группы сразу появится у позиций, в операциях и в отчётах.'
-            : 'Группу можно будет выбрать при создании позиции.'
-        }</p>
         <button type="submit" class="btn-primary w-full">${category ? 'Сохранить' : 'Создать'}</button>
       </form>
     `);
