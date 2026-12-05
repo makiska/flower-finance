@@ -513,3 +513,56 @@ body {
   height: 268px;
   margin-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
 }
+
+.guide-lead {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #3d2e22;
+}
+
+.guide-step {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: 0.15rem 0.7rem;
+  align-items: start;
+}
+
+.guide-num {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: 0.05rem;
+  border-radius: 999px;
+  background: #e3f4e6;
+  color: #1b5130;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.guide-step h3 {
+  margin: 0.1rem 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.guide-step p {
+  margin: 0 0 0.45rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: rgba(44, 33, 24, 0.88);
+}
+
+.guide-shot {
+  margin: 0.15rem 0 0;
+}
+
+.guide-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.9rem;
+  border: 1px solid #efe6d8;
+  background: #faf7f2;
+}
