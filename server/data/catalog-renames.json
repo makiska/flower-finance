@@ -1,0 +1,657 @@
+[
+  {
+    "from": "Монстера Деликатесная (Deliciosa)",
+    "to": "Монстера Делициоза (Deliciosa)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Монстера Альба Вариегата (Albo Variegata)",
+    "to": "Монстера Делициоза Альба (Albo Variegata)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Монстера Деликатесная Тай Констеллейшн (Deliciosa Thai Constellation)",
+    "to": "Монстера Тайское Созвездие (Thai Constellation)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Монстера Карстенианум (Karstenianum / Peru)",
+    "to": "Монстера Перу (Peru)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Монстера Дубиа (Dubia)",
+    "to": "Монстера Дубия (Dubia)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Филодендрон Тортум",
+    "to": "Филодендрон Тортум (Tortum)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Алоказия Макрориза (Macrorhiza)",
+    "to": "Алоказия Макрориза (Macrorrhizos)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Алоказия Макрориза Вариегата (Macrorhiza Variegata)",
+    "to": "Алоказия Макрориза Вариегата (Macrorrhizos Variegata)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Алоказия Сарьян (Sarian)",
+    "to": "Алоказия Сариан (Sarian)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Алоказия Купрея Ред Секрет (Cuprea Red Secret)",
+    "to": "Алоказия Ред Сикрет (Red Secret)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Антуриум Сверкающежилковый (Clarinervium)",
+    "to": "Антуриум Кларинервиум (Clarinervium)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Антуриум Хрустальный (Crystallinum)",
+    "to": "Антуриум Кристаллинум (Crystallinum)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Антуриум Великолепный (Magnificum)",
+    "to": "Антуриум Магнификум (Magnificum)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Антуриум Вейча (Veitchii)",
+    "to": "Антуриум Вейчи (Veitchii)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Антуриум Гукера (Hookeri)",
+    "to": "Антуриум Хукери (Hookeri)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Антуриум Андре (Andraeanum)",
+    "to": "Антуриум Андреанум (Andraeanum)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Сингониум Пинк Сплэш (Pink Splash)",
+    "to": "Сингониум Пинк Сплеш (Pink Splash)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Сингониум Моттлед (Mottled / Mojito)",
+    "to": "Сингониум Моттлед Мохито (Mottled Mojito)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый (Aureum)",
+    "to": "Эпипремнум Ауреум (Aureum)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый Марбл Квин (Aureum Marble Queen)",
+    "to": "Эпипремнум Марбл Квин (Marble Queen)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Н-Джой (N'Joy)",
+    "to": "Эпипремнум Эн Джой (N'Joy)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый Энджой (Aureum N'Joy)",
+    "to": "Эпипремнум Эн Джой (N'Joy)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый Манджула (Aureum Manjula)",
+    "to": "Эпипремнум Манджула (Manjula)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый Глобал Грин (Aureum Global Green)",
+    "to": "Эпипремнум Глобал Грин (Global Green)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый Неон (Aureum Neon)",
+    "to": "Эпипремнум Неон (Neon)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Эпипремнум Золотистый Глэсиер (Aureum Glacier)",
+    "to": "Эпипремнум Глейшер (Glacier)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Аглаонема Сильвер Бэй (Aglaonema Silver Bay)",
+    "to": "Аглаонема Сильвер Бей (Silver Bay)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Аглаонема Крит (Aglaonema Crete)",
+    "to": "Аглаонема Крит (Crete)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Замиокулькас Равен (Zamioculcas Raven)",
+    "to": "Замиокулькас Рейвен (Raven)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Замиокулькас Вариегатный (Zamioculcas Variegata)",
+    "to": "Замиокулькас Вариегата (Variegata)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Замиокулькас Зензи (Zamioculcas Zenzi)",
+    "to": "Замиокулькас Зензи (Zenzi)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Спатифиллум Пикассо (Spathiphyllum Picasso)",
+    "to": "Спатифиллум Пикассо (Picasso)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Хойя Вайетти (Wayetii)",
+    "to": "Хойя Вайети (Wayetii)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Кертисии (Curtisii)",
+    "to": "Хойя Куртиси (Curtisii)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Карноза Кримсон Квин (Carnosa Krimson Queen)",
+    "to": "Хойя Кримсон Квин (Krimson Queen)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Карноза Кримсон Принцесс (Carnosa Krimson Princess)",
+    "to": "Хойя Кримсон Принцесс (Krimson Princess)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Карноза Компакта (Carnosa Compacta)",
+    "to": "Хойя Компакта (Compacta)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Керри Сплэш",
+    "to": "Хойя Керри Сплеш (Kerrii Splash)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Обавата Сплэш (Obovata Splash)",
+    "to": "Хойя Обовата Сплеш (Obovata Splash)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Публикалис (Pubicalyx)",
+    "to": "Хойя Публикаликс (Pubicalyx)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Финлайсонии (Finlaysonii)",
+    "to": "Хойя Финлайсони (Finlaysonii)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Каудатум Суматра (Caudata Sumatra)",
+    "to": "Хойя Каудата Суматра (Caudata Sumatra)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Полинейра (Polyneura)",
+    "to": "Хойя Полиневра (Polyneura)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Бегония Рекс Эскарго (Rex Escargot)",
+    "to": "Бегония Эскаргот (Escargot)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Эскарго (Escargot)",
+    "to": "Бегония Эскаргот (Escargot)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Рекс Файерворкс (Rex Fireworks)",
+    "to": "Бегония Файерворкс (Fireworks)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Фейерверк (Fireworks)",
+    "to": "Бегония Файерворкс (Fireworks)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Рекс Ред Кисс (Rex Red Kiss)",
+    "to": "Бегония Ред Кисс (Red Kiss)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Коралловая (Corallina / Lucerna)",
+    "to": "Бегония Кораллина де Люцерна (Corallina de Lucerna)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Альбо-Пикта (Albo-Picta)",
+    "to": "Бегония Альбопикта (Albopicta)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Бауэра (Bowerae / Tiger)",
+    "to": "Бегония Бауэра Тигровая (Bowerae Tiger)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Нефролепис Бостон (Bostoniensis)",
+    "to": "Нефролепис Бостонский (Bostoniensis)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Нефролепис Экзальтата (Exaltata / Boston)",
+    "to": "Нефролепис Бостонский (Bostoniensis)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Нефролепис Тайгер (Tiger Variegata)",
+    "to": "Нефролепис Тайгер (Tiger)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Асплениум Гнездовидный (Nidus)",
+    "to": "Асплениум Нидус (Nidus)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Асплениум Сколопендровый (Scolopendrium)",
+    "to": "Асплениум Сколопендриум (Scolopendrium)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Платицериум Бифуркатум (Platycerium Bifurcatum)",
+    "to": "Платицериум Бифуркатум (Bifurcatum)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Флебодиум Блю Стар (Phlebodium Blue Star)",
+    "to": "Флебодиум Блю Стар (Blue Star)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Микросорум Крокодилус (Microsorum Crocodyllus)",
+    "to": "Микросорум Крокодилус (Crocodyllus)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Фикус Бенджамина Старлайт (Benjamina Starlight)",
+    "to": "Фикус Старлайт (Starlight)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Бенджамина Кинки (Benjamina Kinky)",
+    "to": "Фикус Кинки (Kinky)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Бенджамина Даниэль (Benjamina Danielle)",
+    "to": "Фикус Даниэль (Danielle)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Бенджамина Барок (Benjamina Barok)",
+    "to": "Фикус Барок (Barok)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Эластика Робуста (Elastica Robusta)",
+    "to": "Фикус Робуста (Robusta)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Эластика Тинеке (Elastica Tineke)",
+    "to": "Фикус Тинеке (Tineke)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Эластика Белиз (Elastica Belize)",
+    "to": "Фикус Белиз (Belize)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Эластика Шривериана (Elastica Shivereana)",
+    "to": "Фикус Шиверена (Shivereana)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Эластика Абиджан (Elastica Abidjan)",
+    "to": "Фикус Абиджан (Abidjan)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Микрокарпа Гинсенг (Microcarpa Ginseng)",
+    "to": "Фикус Микрокарпа Гинсенг (Ginseng)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус Треугольный Вариегатный (Triangularis Variegata)",
+    "to": "Фикус Триангулярис Вариегата (Triangularis Variegata)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Калатея Лансифолия (Lancifolia)",
+    "to": "Калатея Ланцифолия (Lancifolia)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Маранта Керховена (Kerchoveana)",
+    "to": "Маранта Керховеана (Kerchoveana)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Маранта Фасинатор (Fascinator)",
+    "to": "Маранта Фасцинатор (Fascinator)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Маранта Триколор (Tricolor / Fascinator)",
+    "to": "Маранта Фасцинатор (Fascinator)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Строманта Триколор (Stromanthe Triostar)",
+    "to": "Строманта Триостар (Triostar)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Ктенанта Грея Стар (Ctenanthe Grey Star)",
+    "to": "Ктенанта Грей Стар (Grey Star)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Ктенанта Бурле-Маркса (Ctenanthe Burle-Marxii)",
+    "to": "Ктенанта Бурле Маркса (Burle-marxii)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Эхеверия Чёрный Принц (Black Prince)",
+    "to": "Эхеверия Блэк Принц (Black Prince)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Эхеверия Щетинистая (Setosa)",
+    "to": "Эхеверия Сетоза (Setosa)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Эхеверия Лауи (Laui)",
+    "to": "Эхеверия Лауи (Lauii)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Хавортия Купера (Cooperi)",
+    "to": "Хавортия Купери (Cooperi)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Алоэ Вера (Aloe Vera)",
+    "to": "Алоэ Вера (Vera)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Крестовник Роули (Senecio Rowleyanus)",
+    "to": "Крестовник Роули (Rowleyanus)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Церопегия Вуда (Ceropegia Woodii)",
+    "to": "Церопегия Вуда (Woodii)",
+    "group": "Суккуленты и кактусы"
+  },
+  {
+    "from": "Дендробиум Нобиле (Dendrobium Nobile)",
+    "to": "Дендробиум Нобиле (Nobile)",
+    "group": "Цветущие"
+  },
+  {
+    "from": "Сенполия ЛЕ-Денди (LE-Dendi)",
+    "to": "Сенполия ЛЕ-Денди (LE-Dandy)",
+    "group": "Цветущие"
+  },
+  {
+    "from": "Сенполия РС-Аквамарин (RS-Akvamarin)",
+    "to": "Сенполия РС-Аквамарин (RS-Aquamarine)",
+    "group": "Цветущие"
+  },
+  {
+    "from": "Сенполия ЕК-Бархатцы (EK-Barkhattsy)",
+    "to": "Сенполия ЕК-Бархатцы (EK-Barhatcy)",
+    "group": "Цветущие"
+  },
+  {
+    "from": "Пеперомия Туполистная Вариегата (Obtusifolia Variegata)",
+    "to": "Пеперомия Обтузифолия Вариегата (Obtusifolia Variegata)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Пеперомия Арбузная (Argyreia)",
+    "to": "Пеперомия Аргирея (Argyreia)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Традесканция Квадриколор (Quadricolor)",
+    "to": "Традесканция Зебрина Квадриколор (Zebrina Quadricolor)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Традесканция Приречная (Fluminensis)",
+    "to": "Традесканция Флуминенсис (Fluminensis)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Традесканция Нанук (Nanouk)",
+    "to": "Традесканция Наноук (Nanouk)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Традесканция Ладьевидная (Navicularis)",
+    "to": "Традесканция Навикулярис (Navicularis)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Драцена Маргината (Dracaena Marginata)",
+    "to": "Драцена Маргината (Marginata)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Хамедорея Элеганс (Chamaedorea Elegans)",
+    "to": "Хамедорея Элеганс (Elegans)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Хлорофитум Бонни (Chlorophytum Bonnie)",
+    "to": "Хлорофитум Бонни (Bonnie)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Пилея Пеперомиевидная (Pilea Peperomioides)",
+    "to": "Пилея Пеперомиевидная (Peperomioides)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Лимон Пандероза (Ponderosa)",
+    "to": "Лимон Пондероза (Ponderosa)",
+    "group": "Другие растения"
+  },
+  {
+    "from": "Хойя Матильда Сплеш (Mathilde Splash)",
+    "to": "Хойя Матильда Сплэш (Mathilde Splash)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Хейшкелиана Вариегата (Heuschkeliana Variegata)",
+    "to": "Хойя Хешкелиана Вариегата (Heuschkeliana Variegata)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Даваллия (sp.)",
+    "to": "Даваллия (Davallia)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Бегония maynensis",
+    "to": "Бегония Майненсис (Maynensis)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Аглаоморфа корона",
+    "to": "Аглаоморфа Коронанс (Coronans)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Хойя Лакуноза Эскимо (Lacunosa Eskimo / Silver)",
+    "to": "Хойя Лакуноза Эскимо (Lacunosa Eskimo)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Сенполия мини / полумини (Saintpaulia Mini)",
+    "to": "Сенполия Мини / Полумини (Mini)",
+    "group": "Цветущие"
+  },
+  {
+    "from": "Калатея Сандериана",
+    "to": "Калатея Сандериана (Sanderiana)",
+    "group": "Марантовые"
+  },
+  {
+    "from": "Сингониум рэд стравберри",
+    "to": "Сингониум Ред Стравберри (Red Strawberry)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Сциндапсус майари",
+    "to": "Сциндапсус Майари (Mayari)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Хойя матильда вариегатта",
+    "to": "Хойя Матильда Вариегата (Mathilde Variegata)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Бегония Blue glass",
+    "to": "Бегония Блю Гласс (Blue Glass)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония ds violet blonde",
+    "to": "Бегония ДиЭс Вайолет Блонд (DS Violet Blonde)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония le charme Ирбис",
+    "to": "Бегония Ле Шарм Ирбис (Le Charme Irbis)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония red lucifer",
+    "to": "Бегония Ред Люцифер (Red Lucifer)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Бегония Мадам о, релли",
+    "to": "Бегония Мадам О'Рейли (Madame O'Reilly)",
+    "group": "Бегонии"
+  },
+  {
+    "from": "Леканоптерис Депариоид",
+    "to": "Леканоптерис Депариоидес (Deparioides)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Папоротник Блехнум",
+    "to": "Блехнум (Blechnum)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Папоротник Мачо",
+    "to": "Нефролепис Мачо (Macho)",
+    "group": "Папоротники"
+  },
+  {
+    "from": "Фикус Шревериана пинк (Pink)",
+    "to": "Фикус Шиверена Пинк (Shivereana Pink)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Фикус де гантель",
+    "to": "Фикус Де Гантель (De Gantel)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Хойя Керри спот маргин",
+    "to": "Хойя Керри Спот Маргин (Kerrii Spot Margin)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Куртиси вариегатта",
+    "to": "Хойя Куртиси Вариегата (Curtisii Variegata)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Лакуноза Мидори",
+    "to": "Хойя Лакуноза Мидори (Lacunosa Midori)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя Набаваенсис",
+    "to": "Хойя Набаваенсис (Nabawanensis)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя акута сильвер хард",
+    "to": "Хойя Акута Сильвер Хард (Acuta Silver Hard)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Хойя пахиклада альба",
+    "to": "Хойя Пахиклада Альба (Pachyclada Alba)",
+    "group": "Хойи"
+  },
+  {
+    "from": "Фикус Бенджамина Вианди Вариегатный (Wiandi Variegata)",
+    "to": "Фикус Вианди Вариегата (Wiandi Variegata)",
+    "group": "Фикусы"
+  },
+  {
+    "from": "Сциндапсус Пиктус Платинум (Platinum)",
+    "to": "Сциндапсус Пиктус Платинум (Pictus Platinum)",
+    "group": "Ароидные"
+  },
+  {
+    "from": "Адиантум Радди (Raddianum / Fragrans)",
+    "drop": true
+  },
+  {
+    "from": "Шеффлера Нора / Лузиана (Schefflera)",
+    "drop": true
+  },
+  {
+    "from": "Лимон Павловский / Мейера (Citrus Limon)",
+    "drop": true
+  },
+  {
+    "absorb": "Бегония Ту Фейс (Two Face)"
+  }
+]

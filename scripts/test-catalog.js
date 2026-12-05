@@ -32,7 +32,7 @@ async function main() {
   const aroid = await sqlOne(`SELECT id FROM categories WHERE name = 'Ароидные'`);
   const supplies = await sqlOne(`SELECT id FROM categories WHERE name = 'Расходники'`);
   const legacy = await sqlOne(
-    `INSERT INTO products (name, category_id) VALUES ('Монстера Альба Вариегата (Albo Variegata)', $1) RETURNING id`,
+    `INSERT INTO products (name, category_id) VALUES ('Монстера Делициоза Альба (Albo Variegata)', $1) RETURNING id`,
     [aroid.id]
   );
   const supply = await sqlOne(
@@ -119,8 +119,8 @@ async function main() {
 
   const found = await listItems({ userId: '111', search: 'birkin' });
   assert.ok(found.some((item) => item.name.includes('Биркин') && item.is_preset));
-  const byWords = await listItems({ userId: '111', search: 'фикус шри' });
-  assert.ok(byWords.some((item) => item.name.includes('Шривериана') && item.is_preset));
+  const byWords = await listItems({ userId: '111', search: 'шиверена' });
+  assert.ok(byWords.some((item) => item.name.includes('Шиверена') && item.is_preset));
   assert.equal(byWords.some((item) => item.name.includes('Барок')), false);
   const legacyVisible = await listItems({ userId: '222', search: 'Albo Variegata' });
   assert.equal(legacyVisible.some((item) => Number(item.id) === Number(legacy.id)), false);
